@@ -1,0 +1,57 @@
+import json
+import os
+import subprocess
+from pathlib import Path
+from time import perf_counter
+
+
+def prepare(root, output):
+    from .internal.data import prepare as build
+
+    return build(root, output)
+
+
+def detect(audio, *, checkpoint):
+    from .internal.model import detect as predict
+
+    return predict(audio, Path(checkpoint))
+
+
+def train(root, *, state, steps=500, seed=42, lr=0.003):
+    if not isinstance(steps, int) or steps < 1:
+        raise ValueError("steps must be a positive integer")
+    from shared.tracking.facade import create_run
+    from .internal.model import digest
+
+    if not (root / "checkpoints/gpuenv/bin/python").is_file():
+        raise FileNotFoundError(root / "checkpoints/gpuenv/bin/python")
+    start = perf_counter()
+    base = root.resolve() / "checkpoints"
+    client, run_id = create_run(state, "direct-ctc", {"purpose": "cpu-overfit"})
+    folder = state.resolve() / run_id
+    try:
+        folder.mkdir()
+        plan = prepare(root, folder)
+        artifacts = folder / "results"
+        artifacts.mkdir()
+        (folder / "plan.json").rename(artifacts / "plan.json")
+        config = dict(steps=steps, seed=seed, lr=lr, optimizer="AdamW", device="cpu",
+                      policy="agreed core + unflagged background", clips=len(plan),
+                      dataset=digest(artifacts / "plan.json"),
+                      weights=digest(base / "tinyasr/checkpoints/float32/en-ru-uk/model.safetensors"))
+        (artifacts / "config.json").write_text(json.dumps(config))
+        for key, value in config.items():
+            client.log_param(run_id, key, value)
+        subprocess.run([base / "gpuenv/bin/python", "-m", "approaches.direct_ctc.internal.model",
+                        base, artifacts], check=True, env=dict(os.environ, CUDA_VISIBLE_DEVICES="",
+                                                              OMP_NUM_THREADS="2"))
+        metrics = json.loads((artifacts / "metrics.json").read_text())
+        metrics["total_seconds"] = perf_counter() - start
+        for key, value in metrics.items():
+            client.log_metric(run_id, key, value)
+        client.log_artifacts(run_id, str(artifacts))
+        client.set_terminated(run_id)
+        return dict(run_id=run_id, checkpoint=str(artifacts / "head.pt"), **metrics)
+    except BaseException:
+        client.set_terminated(run_id, status="FAILED")
+        raise
