@@ -1,11 +1,7 @@
 import argparse
 import json
 
-from .internal.experiment import execute as _execute
-
-
-def train(manifest, state, *, limit=64, epochs=5, seed=42, fresh=False, dry_run=False):
-    return _execute(manifest, state, limit, epochs, seed, fresh, dry_run)
+from approaches.cnn.facade import train
 
 
 if __name__ == "__main__":

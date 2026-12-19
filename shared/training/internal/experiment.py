@@ -4,15 +4,13 @@ import hashlib
 import json
 import random
 import re
-import subprocess
-from importlib.metadata import version
 from itertools import zip_longest
 from pathlib import Path
 
 import numpy as np
-import torch
 
-from .audio import fit, read_clip
+from shared.audio.facade import read_clip
+from shared.tracking.facade import create_run
 
 
 def digest(value):
@@ -75,9 +73,9 @@ def prepare(manifest, state, best, limit, seed, fresh):
     needed = set(new) | val.keys()
     clips = {key: read_clip(paths[key], key) for key in sorted(needed)}
 
-    def tensors(keys, labels):
-        return (torch.from_numpy(np.stack([clips[k] for k in keys])),
-                torch.tensor([labels[k]["label"] for k in keys], dtype=torch.float32))
+    def arrays(keys, labels):
+        return (np.stack([clips[k] for k in keys]),
+                np.array([labels[k]["label"] for k in keys], dtype=np.float32))
 
     report = {
         "parent": best["run_id"] if best and not fresh else None,
@@ -88,18 +86,15 @@ def prepare(manifest, state, best, limit, seed, fresh):
         "validation_hash": digest(val),
         "manifest_hash": digest({"train": rows, "val": val}),
     }
-    return report, snapshot, tensors(new, rows) if new else None, tensors(sorted(val), val)
+    return report, snapshot, arrays(new, rows) if new else None, arrays(sorted(val), val)
 
 
-def record(state, best, report, snapshot, training, validation, params):
-    from mlflow import MlflowClient
-
-    client = MlflowClient(tracking_uri=f"sqlite:///{state}/mlflow.db")
-    name = "speech-pilot"
-    experiment = client.get_experiment_by_name(name)
-    experiment_id = (experiment.experiment_id if experiment else
-                     client.create_experiment(name, artifact_location=(state / "artifacts").as_uri()))
-    run = client.create_run(experiment_id).info.run_id
+def record(state, best, report, snapshot, training, validation, params, fit, experiment, checkpoint_name):
+    client, run = create_run(state, experiment, {
+        "manifest_hash": report["manifest_hash"],
+        "evaluation": "weak-label clip pilot",
+        "model": params["model"],
+    })
     report["run_id"] = run
     folder = snapshot_path(state, report)
     try:
@@ -108,15 +103,9 @@ def record(state, best, report, snapshot, training, validation, params):
             if key != "new_ids":
                 client.log_param(run, key, str(value))
         client.log_param(run, "new_count", len(report["new_ids"]))
-        revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent,
-                                  capture_output=True, text=True)
-        client.set_tag(run, "mlflow.source.git.commit", revision.stdout.strip() or "unknown")
-        client.set_tag(run, "manifest_hash", report["manifest_hash"])
-        client.set_tag(run, "mlflow_version", version("mlflow"))
-        client.set_tag(run, "evaluation", "weak-label clip pilot")
         checkpoint = None
         if report["parent"]:
-            checkpoint = snapshot_path(state, best) / "model.pt"
+            checkpoint = snapshot_path(state, best) / checkpoint_name
             if hashlib.sha256(checkpoint.read_bytes()).hexdigest() != best["model_hash"]:
                 raise ValueError("checkpoint hash mismatch")
         metrics = fit(training, validation, checkpoint, params["epochs"], params["seed"], folder,
@@ -124,7 +113,7 @@ def record(state, best, report, snapshot, training, validation, params):
         for key, value in metrics.items():
             client.log_metric(run, key, value)
         report.update(metrics)
-        report["model_hash"] = hashlib.sha256((folder / "model.pt").read_bytes()).hexdigest()
+        report["model_hash"] = hashlib.sha256((folder / checkpoint_name).read_bytes()).hexdigest()
         report["promoted"] = not best or (metrics["val_f1"], -metrics["val_loss"]) > (
             best["val_f1"], -best["val_loss"])
         client.set_tag(run, "champion", "false")
@@ -146,7 +135,8 @@ def record(state, best, report, snapshot, training, validation, params):
     return report
 
 
-def execute(manifest, state, limit, epochs, seed, fresh, dry_run):
+def execute(manifest, state, *, limit, epochs, seed, fresh, dry_run, fit,
+            experiment, checkpoint_name, model_params):
     if limit < 0 or epochs < 1:
         raise ValueError("limit must be nonnegative and epochs positive")
     state = Path(state).resolve()
@@ -160,5 +150,5 @@ def execute(manifest, state, limit, epochs, seed, fresh, dry_run):
         if dry_run or not report["new_ids"]:
             return dict(report, status="dry-run" if dry_run else "no-delta")
         params = dict(limit=limit, epochs=epochs, seed=seed, fresh=fresh,
-                      model="logmel-cnn-v1", torch=torch.__version__, lr=0.002, batch_size=16)
-        return record(state, best, *prepared, params)
+                      **model_params)
+        return record(state, best, *prepared, params, fit, experiment, checkpoint_name)
