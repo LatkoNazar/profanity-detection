@@ -2,6 +2,7 @@ import hashlib
 import json
 import shutil
 import subprocess
+from pathlib import Path
 
 import soundfile as sf
 
@@ -111,6 +112,9 @@ def launch(args):
         from ..fetch import verify
         verify(args.upstream)
         train = prepare_recipe(train, out)
+    if args.execute or args.check_tokenizer:
+        subprocess.run([args.python, Path(__file__).with_name("eligibility.py"), train / "support",
+                        base / "tokenizer", out / "train.jsonl"], check=True)
     end = start + args.steps
     command = [args.python, train / "run.py", "--config", train / "recipes/zipformer_tdt.json",
                "--icefall-root", args.icefall_root, "--init", init, "--tok-dir", base / "tokenizer",

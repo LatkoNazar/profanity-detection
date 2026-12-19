@@ -16,6 +16,7 @@ def main(argv=None):
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument("--steps", type=int, default=1)
     parser.add_argument("--max-duration", type=int, default=32)
+    parser.add_argument("--check-tokenizer", action="store_true", help="Check training eligibility during dry runs")
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args(argv)
     if args.steps < 1 or args.max_duration < 1:

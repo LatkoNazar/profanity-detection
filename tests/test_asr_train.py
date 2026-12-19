@@ -62,3 +62,17 @@ class AdaptationTest(unittest.TestCase):
         (self.root / "snapshot.json").write_text(json.dumps(self.snapshot))
         result = subprocess.run(self.cmd, capture_output=True, text=True)
         self.assertIn("requires --parent", result.stderr)
+
+    def test_unusable_singleton_fails_before_launch(self):
+        support = self.root / "train/support"
+        support.mkdir()
+        stub = support / "v5tok.py"
+        for index, tokens in enumerate(("[2]", "[4] * 23")):
+            with self.subTest(tokens=tokens):
+                stub.write_text("class Tokenizer:\n    def __init__(self, path): pass\n"
+                                f"    def encode(self, text, language): return {tokens}\n")
+                cmd = self.cmd + ["--check-tokenizer", "--output", str(self.root / str(index))]
+                result = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+                self.assertNotEqual(0, result.returncode)
+                self.assertIn("No usable training cut", result.stderr)
+                self.assertNotIn("--dry-run", result.stdout)
