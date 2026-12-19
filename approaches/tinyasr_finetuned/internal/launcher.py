@@ -82,18 +82,28 @@ def initialize(parent, snapshot, model):
     return weights, result["end_step"], metadata["train_ids"], result["run_id"]
 
 
-def prepare_recipe(train, out):
+def instrument(source, warmup, steps):
+    loop = "    for batch_idx, batch in enumerate(train_dl):\n"
+    end = '    loss_value = tot_loss["loss"] / tot_loss["frames"]\n'
+    before, _, body = source.partition(loop)
+    if source.count(loop) != 1 or body.count(end) != 1:
+        raise ValueError("Unexpected TinyASR training loop")
+    setup = ("    from batch_profile import Profile\n"
+             f"    profile = Profile(torch.cuda, {warmup}, {steps}, params.exp_dir.parent / 'profile.json')\n")
+    return before + setup + loop + body.replace(end, "        profile.after_batch(batch)\n" + end)
+
+
+def prepare_recipe(train, out, args):
     recipe = shutil.copytree(train, out / "recipe", ignore=shutil.ignore_patterns("__pycache__"))
     script = recipe / "zipformer_v9a/train.py"
     source = script.read_text().replace("import argparse", "import argparse\nimport os", 1)
+    if args.profile_warmup is not None:
+        source = instrument(source, args.profile_warmup, args.steps)
+        shutil.copyfile(Path(__file__).with_name("profiling.py"), script.with_name("batch_profile.py"))
     script.write_text(source.replace("copyfile(src=filename, dst=", "os.link(src=filename, dst="))
     checkpoint = recipe / "checkpoint.py"
     checkpoint.write_text(checkpoint.read_text().replace(
         "    checkpoint = torch.load", "    with torch.serialization.safe_globals([type(Path())]):\n        checkpoint = torch.load"))
-    config = recipe / "recipes/zipformer_tdt.json"
-    settings = read_json(config)
-    settings["args"]["num-workers"] = 1
-    config.write_text(json.dumps(settings))
     return recipe
 
 
@@ -111,12 +121,19 @@ def launch(args):
     if args.execute:
         from ..fetch import verify
         verify(args.upstream)
-        train = prepare_recipe(train, out)
+        train = prepare_recipe(train, out, args)
     if args.execute or args.check_tokenizer:
         subprocess.run([args.python, Path(__file__).with_name("eligibility.py"), train / "support",
                         base / "tokenizer", out / "train.jsonl"], check=True)
     end = start + args.steps
-    command = [args.python, train / "run.py", "--config", train / "recipes/zipformer_tdt.json",
+    config = train / "recipes/zipformer_tdt.json"
+    if config.is_file():
+        settings = read_json(config)
+        settings["args"]["num-workers"] = args.workers
+        if not args.execute:
+            config = out / "zipformer_tdt.json"
+        config.write_text(json.dumps(settings))
+    command = [args.python, train / "run.py", "--config", config,
                "--icefall-root", args.icefall_root, "--init", init, "--tok-dir", base / "tokenizer",
                "--exp-dir", out / "exp", "--mix", out / "mix.json", "--dev", out / "dev.jsonl",
                "--langs", "en,ru,uk", "--start-step", str(start), "--end-step", str(end),
@@ -125,7 +142,11 @@ def launch(args):
         subprocess.run([*command, "--dry-run"], check=True)
         return
 
-    params = dict(recipe_sha256=digest(train / "zipformer_v9a/train.py"), num_workers=1,
+    if args.profile_warmup is not None:
+        subprocess.run(command, check=True)
+        return
+
+    params = dict(recipe_sha256=digest(train / "zipformer_v9a/train.py"), num_workers=args.workers,
                   start_step=start, end_step=end, steps=args.steps, max_duration=args.max_duration,
                   base_sha256=digest(model), init_sha256=digest(init),
                   snapshot_sha256=digest(out / "snapshot.json"), parent=parent)

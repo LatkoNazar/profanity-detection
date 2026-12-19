@@ -16,11 +16,17 @@ def main(argv=None):
     parser.add_argument("--python", default=sys.executable)
     parser.add_argument("--steps", type=int, default=1)
     parser.add_argument("--max-duration", type=int, default=32)
+    parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--profile-warmup", type=int)
     parser.add_argument("--check-tokenizer", action="store_true", help="Check training eligibility during dry runs")
     parser.add_argument("--execute", action="store_true")
     args = parser.parse_args(argv)
     if args.steps < 1 or args.max_duration < 1:
         parser.error("steps and max-duration must be positive")
+    if not 1 <= args.workers <= 16:
+        parser.error("workers must be between 1 and 16")
+    if args.profile_warmup is not None and not 1 <= args.profile_warmup < args.steps:
+        parser.error("profile-warmup must be positive and smaller than steps")
     launch(args)
 
 
