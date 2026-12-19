@@ -14,7 +14,7 @@
 ## 1. Architecture: Vertical Slices & Deep Modules
 
 - **Vertical Slices Only (Tracer Bullets):** Every ticket and commit must deliver a complete, testable vertical path (`DB/State -> Deep Module Facade -> Contract -> UI/Client -> Test`). Never implement horizontal layers in isolation.
-- **Deep Modules:** Domain logic lives inside vertical modules (`modules`).
+- **Deep Modules:** Domain logic lives inside vertical modules (`modules`, `approaches`, `shared`).
   - Each module exposes **one narrow public interface** (`facade.py`).
   - Everything else lives inside `internal/`.
   - **Strict Boundary Rule:** Never import from another module's `internal/*` directory. Always go through its public facade.
@@ -49,3 +49,9 @@ Use `/lint-comments` to provision or repair the project's parser-backed comment 
 - **Destroy worktree:** `./.agents/scripts/worktree-down.sh <ticket-id>`
 - **Run autonomous AFK loop:** `./.agents/scripts/afk-loop.sh`
 Read PROJECT.md for scope. Use only Codex roles and sequential review. Keep audio and training artifacts outside Git. Use Python and local tests without Docker or frontend services.
+
+## ML experiments
+
+- Each runnable model owns its implementation and architecture README under `approaches/<name>/`. Keep alternative training settings for the same model in MLflow.
+- Put reusable audio, tracking and training utilities in `shared/`. Keep model-specific logic inside the relevant approach.
+- Compare models on identical validation examples. Never promote a comparison run to the training champion or mix a new validation set into an existing series.

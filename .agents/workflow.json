@@ -29,7 +29,9 @@
     "slicingPolicy": "vertical-tracer-bullets",
     "moduleStyle": "deep-modules",
     "verticalRoots": [
-      "modules"
+      "modules",
+      "approaches",
+      "shared"
     ],
     "publicEntrypoints": [
       "facade.py"
