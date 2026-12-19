@@ -17,7 +17,11 @@ def detect(audio, *, checkpoint):
     return predict(audio, Path(checkpoint))
 
 
-def train(root, *, state, steps=500, seed=42, lr=0.003):
+def train(root, *, state, steps=500, seed=42, lr=0.003, config=None, data=None):
+    if config is not None:
+        from .internal.experiment import train_balanced
+
+        return train_balanced(root, state, config, data, seed, lr)
     if not isinstance(steps, int) or steps < 1:
         raise ValueError("steps must be a positive integer")
     from shared.tracking.facade import create_run
@@ -55,3 +59,21 @@ def train(root, *, state, steps=500, seed=42, lr=0.003):
     except BaseException:
         client.set_terminated(run_id, status="FAILED")
         raise
+
+
+def dataset(root):
+    from .internal.balanced import dataset as build
+
+    return build(root)
+
+
+def plan_epoch(dataset, *, seed, epoch):
+    from .internal.balanced import plan_epoch as plan
+
+    return plan(dataset, seed=seed, epoch=epoch)
+
+
+def evaluate(predictions):
+    from .internal.scoring import evaluate as score
+
+    return score(predictions)

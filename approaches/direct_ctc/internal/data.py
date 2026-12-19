@@ -37,8 +37,7 @@ def agreed(row, labels):
     return " ".join(ref).split() if ref == hyp and set(ref) == forms else []
 
 
-def select(root):
-    groups, excluded = protected(root / "data/experiment")
+def reviewed_rows(root):
     luna = root / "runs/luna02"
     reviews = {}
     for path in ("findings.jsonl", "missed/results.jsonl"):
@@ -46,13 +45,22 @@ def select(root):
             if review["n"] in reviews:
                 raise ValueError(f"duplicate review {review['id']}")
             reviews[review["n"]] = review
-    seen = set()
-    positives, background = [], []
     for row in records(luna / "input/source.jsonl"):
         key = row["id"]
         review = reviews.pop(row["n"], None)
         if review and any(review[k] != row[k] for k in ("id", "clip", "group", "ref", "asr")):
             raise ValueError(f"{key} inconsistent review")
+        yield row, review
+    if reviews:
+        raise ValueError(f"missing source for {next(iter(reviews.values()))['id']}")
+
+
+def select(root):
+    groups, excluded = protected(root / "data/experiment")
+    seen = set()
+    positives, background = [], []
+    for row, review in reviewed_rows(root):
+        key = row["id"]
         if key in seen:
             print(f"{key} duplicate PCM excluded", file=sys.stderr)
         if key in seen or row["split"] != "pool":
@@ -67,8 +75,6 @@ def select(root):
                     positives.append(dict(row, words=words, audio_checked=review["audio_checked"]))
         elif row["old"] == "background" and normalized(row["ref"]) and normalized(row["asr"]):
             background.append(dict(row, words=[], audio_checked=False))
-    if reviews:
-        raise ValueError(f"missing source for {next(iter(reviews.values()))['id']}")
     rows = []
     for pool in positives, background:
         eligible = [r for r in pool if r["id"] not in excluded]
