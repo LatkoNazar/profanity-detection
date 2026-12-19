@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 blocked_by: []
 ---
 # Modular ML approaches
