@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 blocked_by: [002-approaches]
 ---
 # TinyASR fine-tuning
