@@ -57,6 +57,13 @@ class TrainingTest(unittest.TestCase):
         from mlflow import MlflowClient
         client = MlflowClient(tracking_uri=f"sqlite:///{self.state}/mlflow.db")
         champion = client.get_run(first["run_id"])
+        self.assertEqual(first["manifest_hash"], champion.data.tags["manifest_hash"])
+        self.assertTrue(champion.data.tags["mlflow_version"])
+        self.assertTrue(champion.data.tags["mlflow.source.git.commit"])
+        snapshot = json.loads((self.state / "runs" / first["run_id"] / "snapshot.json").read_text())
+        self.assertEqual(first["new_ids"], snapshot["new_ids"])
+        self.assertEqual("0.wav", Path(snapshot["paths"][self.rows[0][0]]).name)
+        self.assertEqual(2, first["onnx_checked"])
         self.assertEqual("true", champion.data.tags["champion"])
         self.assertEqual(first["val_f1"], champion.data.metrics["val_f1"])
         self.assertEqual("false", client.get_run(repeat["run_id"]).data.tags["champion"])

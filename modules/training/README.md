@@ -4,9 +4,23 @@
 
 ```sh
 python -m pip install -r requirements.txt
-export STATE="$HOME/.local/share/speech-pilot"
-python -m modules.training.facade --manifest data/experiment/manifest.csv --state "$STATE" --limit 64 --dry-run
-python -m modules.training.facade --manifest data/experiment/manifest.csv --state "$STATE" --limit 64 --epochs 5 --seed 42
+export STATE="$PWD/runs/speech"
+export MANIFEST="$PWD/data/experiment/manifest.csv"
+```
+
+Якщо працюєте у worktree, замість цих двох змінних задайте шляхи до спільних даних і стану основного репозиторію.
+
+```sh
+ROOT="$(git rev-parse --path-format=absolute --git-common-dir)/.."
+export STATE="$ROOT/runs/speech"
+export MANIFEST="$ROOT/data/experiment/manifest.csv"
+```
+
+Перевірте вибірку, виконайте навчання та запустіть MLflow.
+
+```sh
+python -m modules.training.facade --manifest "$MANIFEST" --state "$STATE" --limit 64 --dry-run
+python -m modules.training.facade --manifest "$MANIFEST" --state "$STATE" --limit 64 --epochs 5 --seed 42
 mlflow ui --backend-store-uri "sqlite:///$STATE/mlflow.db" --host 127.0.0.1 --port 5000
 ```
 

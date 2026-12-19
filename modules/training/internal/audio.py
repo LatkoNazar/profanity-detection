@@ -72,8 +72,8 @@ def fit(train, validation, checkpoint, epochs, seed, folder, log):
     options = ort.SessionOptions()
     options.intra_op_num_threads = 1
     session = ort.InferenceSession(str(onnx), options, providers=["CPUExecutionProvider"])
-    value = session.run(None, {"pcm": x[:1].numpy()})[0]
-    np.testing.assert_allclose(value, scores[:1].numpy(), atol=1e-4, rtol=1e-4)
+    value = np.concatenate([session.run(None, {"pcm": row[None]})[0] for row in x.numpy()])
+    np.testing.assert_allclose(value, scores.numpy(), atol=1e-4, rtol=1e-4)
     predicted = scores >= 0
     hits = int((predicted & y.bool()).sum())
     return {
@@ -82,5 +82,6 @@ def fit(train, validation, checkpoint, epochs, seed, folder, log):
         "val_recall": hits / int(y.sum()),
         "val_precision": hits / max(1, int(predicted.sum())),
         "val_accuracy": (predicted == y).float().mean().item(),
-        "onnx_max_error": float(abs(value[0] - scores[0].item())),
+        "onnx_checked": len(value),
+        "onnx_max_error": float(np.abs(value - scores.numpy()).max()),
     }

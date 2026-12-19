@@ -4,6 +4,8 @@ import hashlib
 import json
 import random
 import re
+import subprocess
+from importlib.metadata import version
 from itertools import zip_longest
 from pathlib import Path
 
@@ -68,6 +70,8 @@ def prepare(manifest, state, best, limit, seed, fresh):
             seen = snapshot["train"]
     new = select(rows, seen, seed, limit)
     snapshot = {"train": seen | {key: rows[key] for key in new}, "val": val}
+    snapshot["new_ids"] = new
+    snapshot["paths"] = {k: str(paths[k].resolve()) for k in snapshot["train"].keys() | val.keys()}
     needed = set(new) | val.keys()
     clips = {key: read_clip(paths[key], key) for key in sorted(needed)}
 
@@ -104,6 +108,11 @@ def record(state, best, report, snapshot, training, validation, params):
             if key != "new_ids":
                 client.log_param(run, key, str(value))
         client.log_param(run, "new_count", len(report["new_ids"]))
+        revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=Path(__file__).parent,
+                                  capture_output=True, text=True)
+        client.set_tag(run, "mlflow.source.git.commit", revision.stdout.strip() or "unknown")
+        client.set_tag(run, "manifest_hash", report["manifest_hash"])
+        client.set_tag(run, "mlflow_version", version("mlflow"))
         client.set_tag(run, "evaluation", "weak-label clip pilot")
         checkpoint = None
         if report["parent"]:
