@@ -4,6 +4,12 @@ from pathlib import Path
 from .internal.windows import assemble as _assemble
 
 
+def contains_core(text: str) -> bool:
+    from .internal.terms import annotate
+
+    return annotate(dict(reference="", hypothesis=text, words=[]))["category"] == "core"
+
+
 def build(root: Path, output: Path):
     return _assemble(Path(root), Path(output))
 
