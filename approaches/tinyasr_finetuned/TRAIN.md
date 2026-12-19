@@ -4,7 +4,7 @@ Run from the project root with the project Python environment active. Use a fres
 
 ```sh
 python -m approaches.tinyasr_finetuned.fetch
-python -m approaches.tinyasr_finetuned.prepare --root data/corpus --manifest data/experiment/manifest.csv --limit 64 --output data/experiment/asr-001
+python -m approaches.tinyasr_finetuned.prepare --root data/corpus --manifest data/experiment/balanced/manifest.csv --limit 64 --output data/experiment/asr-001
 python -m approaches.tinyasr_finetuned.train --dataset data/experiment/asr-001 --output runs/asr/plan1 --steps 2
 ```
 
@@ -21,6 +21,6 @@ Execution verifies the pinned files and copies the recipe into the run directory
 For continuation, pass the previous **dataset** to preparation and the completed **run** to training. Only new training IDs enter this run. The dev set stays fixed. The upstream checkpoint converter restores weights at the previous end step and starts fresh optimizer state.
 
 ```sh
-python -m approaches.tinyasr_finetuned.prepare --root data/corpus --manifest data/experiment/manifest.csv --parent data/experiment/asr-001 --output data/experiment/asr-002
+python -m approaches.tinyasr_finetuned.prepare --root data/corpus --manifest data/experiment/balanced/manifest.csv --parent data/experiment/asr-001 --output data/experiment/asr-002
 python -m approaches.tinyasr_finetuned.train --dataset data/experiment/asr-002 --parent runs/asr/run1 --output runs/asr/run2 --python checkpoints/gpuenv/bin/python --steps 2 --execute
 ```
