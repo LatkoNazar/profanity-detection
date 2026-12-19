@@ -78,3 +78,19 @@ class ComparisonTest(unittest.TestCase):
         experiment = client.get_experiment_by_name("speech-comparison")
         run, = client.search_runs([experiment.experiment_id])
         self.assertEqual("FAILED", run.info.status)
+
+    def test_frozen_manifest_required_even_without_champion(self):
+        import json
+        from approaches.tinyasr_finetuned.facade import predict
+
+        folder = self.root / "finetuned"
+        folder.mkdir()
+        frozen = hashlib.sha256(self.manifest.read_bytes()).hexdigest()
+        metadata = dict(manifest_sha256=frozen, sha256="f" * 64, checkpoint_sha256="c" * 64,
+                        run_id="test", end_step=1001)
+        (folder / "export.json").write_text(json.dumps(metadata))
+        (folder / ("f" * 64 + ".tzf.gz")).touch()
+        self.manifest.write_bytes(self.manifest.read_bytes().replace(b"\r\n", b"\n"))
+        with self.assertRaisesRegex(ValueError, "manifest drift"):
+            compare({"tinyasr_finetuned": predict}, self.manifest, state=self.state, cache=self.root)
+        self.assertFalse(self.state.exists())

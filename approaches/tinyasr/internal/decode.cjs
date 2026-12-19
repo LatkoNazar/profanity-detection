@@ -20,7 +20,7 @@ function text(ptr) {
 
 const error = asr.tinyasr_alloc(256);
 const model = asr.tinyasr_load(
-    ...put(gunzipSync(read("en-ru-uk.tzf.gz"))),
+    ...put(gunzipSync(readFileSync(process.argv[3]))),
     ...put(gunzipSync(read("silero_vad.onnx.gz"))),
     error, 256
 );

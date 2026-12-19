@@ -41,12 +41,19 @@ def download(cache):
             path.replace(target)
 
 
-def transcribe(clips, cache):
-    for source, digest in FILES.items():
-        path = cache / Path(source).name
+def transcribe(clips, cache, weights, sha256):
+    filename = "models/en-ru-uk.tzf.gz"
+    files = {cache / Path(name).name: digest for name, digest in FILES.items()}
+    selected = cache / Path(filename).name
+    if weights is not None:
+        if sha256 == files.pop(selected):
+            raise ValueError("expected fine-tuned weights, got baseline")
+        selected = weights
+        files[selected] = sha256
+    for path, digest in files.items():
         if not path.is_file():
             raise FileNotFoundError(f"Missing {path}. Run python -m approaches.tinyasr.facade --download {cache}")
         verify(path, digest)
     runner = Path(__file__).with_name("decode.cjs")
-    output = subprocess.check_output(["node", runner, cache], input=clips.astype("<f4", copy=False).tobytes())
+    output = subprocess.check_output(["node", runner, cache, selected], input=clips.astype("<f4", copy=False).tobytes())
     return json.loads(output)
