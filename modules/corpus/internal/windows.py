@@ -64,20 +64,26 @@ def candidates(root, used):
 
 
 def holdout(items):
-    counts = Counter(i["source"] for i in items if i["event"] and i["event"][-1] == "both")
     sources = {i["source"] for i in items if not i["event"]}
-    ranked = sorted(sources & counts.keys(), key=lambda s: (-counts[s], s))
-    if len(ranked) < 4:
-        raise ValueError("Need four recordings with agreement and selected negatives")
-    target = sum(counts.values()) / 5
+    counts = {}
+    for item in items:
+        if item["event"] and item["event"][-1] == "both" and item["source"] in sources:
+            language = item["shard"].split("/")[0]
+            counts.setdefault(language, Counter())[item["source"]] += 1
+    reserved = {min(c, key=lambda s: (-c[s], s)) for c in counts.values()}
     chosen = set()
-    for source in ranked[1:]:
-        if len(chosen) < 3 and counts[source] <= target / 2:
+    for language in sorted(counts):
+        c = counts[language]
+        ranked = sorted(c.keys() - reserved, key=lambda s: (-c[s], s))
+        quota = min(6, max(3, len(c) // 3)) if len(counts) > 1 else 6
+        target = sum(c.values()) / 5
+        for _ in range(min(quota, len(ranked))):
+            source = next((s for s in ranked if c[s] <= target), ranked[-1])
             chosen.add(source)
-    for source in reversed(ranked[1:]):
-        if len(chosen) >= 3:
-            break
-        chosen.add(source)
+            ranked.remove(source)
+            target -= c[source]
+    if len(chosen) < 3:
+        raise ValueError("Need three validation recordings plus training recordings per language")
     return chosen
 
 
@@ -100,10 +106,11 @@ def window(item, row):
         pcm = audio.read(dtype="int16")
     if digest(pcm) != item["pcm_sha256"]:
         raise ValueError(f"Stale audio: {item['clip']}")
-    start = max(0, min(center - SIZE // 2, len(pcm) - SIZE))
+    start = center - SIZE // 2
     item["offset_samples"] = start
-    crop = pcm[start:start + SIZE]
-    return np.pad(crop, (0, SIZE - len(crop)))
+    crop = pcm[max(start, 0):start + SIZE]
+    left = max(0, -start)
+    return np.pad(crop, (left, SIZE - left - len(crop)))
 
 
 def extract(root, items):

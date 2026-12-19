@@ -24,16 +24,17 @@ class CorpusTest(unittest.TestCase):
         (self.root / "ru").mkdir()
         self.shard("first", range(8))
 
-    def shard(self, name, sources):
+    def shard(self, name, sources, language="ru", midpoint=1200):
+        (self.root / language).mkdir(exist_ok=True)
         rows = []
-        with (self.root / "index" / f"ru-{name}.jsonl").open("w") as stream:
+        with (self.root / "index" / f"{language}-{name}.jsonl").open("w") as stream:
             for source in sources:
                 for i, category in enumerate(["core", "core", "near", "background", "background"]):
                     clip = f"{name}-{source}-{i}"
                     pcm = np.arange(40000, dtype=np.int16) + 10 * source + min(i, 3)
                     audio = io.BytesIO()
                     sf.write(audio, pcm, 16000, format="FLAC")
-                    event = ["target", "lemma", "core", 1100, 1300, "both" if i == 0 else "asr_only"]
+                    event = ["target", "lemma", "core", midpoint - 100, midpoint + 100, "both" if i == 0 else "asr_only"]
                     index = dict(clip=clip, source=str(source), category=category, selected=i != 1,
                                  agreement=i == 0, start_ms=200, duration_ms=2500, rg=0, row=len(rows),
                                  pcm_sha256=hashlib.sha256(pcm).hexdigest(), similar=["near"],
@@ -41,12 +42,31 @@ class CorpusTest(unittest.TestCase):
                     rows.append(dict(clip_id=clip, audio={"bytes": audio.getvalue()},
                                      words=[dict(word="near", start=1.1, end=1.3)]))
                     print(json.dumps(index), file=stream)
-        pq.write_table(pa.Table.from_pylist(rows), self.root / "ru" / f"{name}.parquet")
+        pq.write_table(pa.Table.from_pylist(rows), self.root / language / f"{name}.parquet")
 
     def run_build(self):
         build(self.root, self.out)
         with (self.out / "manifest.csv").open() as stream:
             return list(csv.DictReader(stream))
+
+    def test_balanced_languages_and_edge_padding(self):
+        self.shard("early", range(8, 12), "uk", 100)
+        self.shard("late", range(12, 16), "uk", 2400)
+        rows = self.run_build()
+        records = json.loads((self.out / "provenance.json").read_text())
+        for split in ("train", "val"):
+            positives = [r for r in rows if r["split"] == split and r["label"] == "1"]
+            self.assertEqual({records[r["id"]]["shard"][:2] for r in positives}, {"uk", "ru"})
+        self.assertGreaterEqual(len({r["group"] for r in rows if r["split"] == "val"}), 6)
+        for row in rows:
+            record = records[row["id"]]
+            if row["label"] != "1" or not record["shard"].startswith("uk"):
+                continue
+            pcm, _ = sf.read(self.out / row["path"], dtype="int16")
+            early = record["clip"].startswith("early")
+            original = np.arange(40000, dtype=np.int16) + 10 * int(row["group"]) + int(record["clip"][-1])
+            self.assertEqual(pcm[12800], original[1600 if early else 38400])
+            self.assertFalse(np.any(pcm[:11200] if early else pcm[-11200:]))
 
     def test_labels_and_provenance(self):
         rows = self.run_build()
