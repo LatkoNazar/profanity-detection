@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 blocked_by: [003-tinyasr]
 ---
 # TinyASR GPU batch tuning
