@@ -1,0 +1,86 @@
+import csv
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import pyarrow as pa
+import pyarrow.parquet as pq
+import soundfile as sf
+
+from modules.corpus.facade import build
+
+
+class CorpusTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        self.out = self.root / "experiment"
+        (self.root / "index").mkdir()
+        (self.root / "ru").mkdir()
+        self.shard("first", range(8))
+
+    def shard(self, name, sources):
+        rows = []
+        with (self.root / "index" / f"ru-{name}.jsonl").open("w") as stream:
+            for source in sources:
+                for i, category in enumerate(["core", "core", "near", "background", "background"]):
+                    clip = f"{name}-{source}-{i}"
+                    pcm = np.arange(40000, dtype=np.int16) + 10 * source + min(i, 3)
+                    audio = io.BytesIO()
+                    sf.write(audio, pcm, 16000, format="FLAC")
+                    event = ["target", "lemma", "core", 1100, 1300, "both" if i == 0 else "asr_only"]
+                    index = dict(clip=clip, source=str(source), category=category, selected=i != 1,
+                                 agreement=i == 0, start_ms=200, duration_ms=2500, rg=0, row=len(rows),
+                                 pcm_sha256=hashlib.sha256(pcm).hexdigest(), similar=["near"],
+                                 events=[event] if i < 2 else [])
+                    rows.append(dict(clip_id=clip, audio={"bytes": audio.getvalue()},
+                                     words=[dict(word="near", start=1.1, end=1.3)]))
+                    print(json.dumps(index), file=stream)
+        pq.write_table(pa.Table.from_pylist(rows), self.root / "ru" / f"{name}.parquet")
+
+    def run_build(self):
+        build(self.root, self.out)
+        with (self.out / "manifest.csv").open() as stream:
+            return list(csv.DictReader(stream))
+
+    def test_labels_and_provenance(self):
+        rows = self.run_build()
+        metadata = json.loads((self.out / "provenance.json").read_text())
+        self.assertEqual({r["id"] for r in rows}, set(metadata))
+        self.assertEqual({m["category"] for m in metadata.values()}, {"near", "core", "background"})
+        for item in metadata.values():
+            if item["event"]:
+                if item["manifest"]["split"] == "val":
+                    self.assertEqual(item["event"][-1], "both")
+            else:
+                self.assertTrue(item["selected"])
+            self.assertEqual(item["source"], item["manifest"]["group"])
+
+    def test_append_and_freeze(self):
+        rows = self.run_build()
+        val = [r for r in rows if r["split"] == "val"]
+        groups = {r["group"] for r in val}
+        self.assertGreaterEqual(len(groups), 3)
+        self.assertEqual(len(val), 2 * len(groups))
+        self.assertEqual(rows, self.run_build())
+        self.shard("additional", range(12))
+        more = self.run_build()
+        self.assertEqual(more[:len(rows)], rows)
+        self.assertGreater(len(more), len(rows))
+        self.assertEqual([r for r in more if r["split"] == "val"], val)
+        self.assertFalse(groups & {r["group"] for r in more if r["split"] == "train"})
+        self.assertEqual(len({r["id"] for r in more}), len(more))
+        self.assertEqual(sum(int(r["label"]) for r in more) * 2, len(more))
+        first = next(r for r in val if r["label"] == "1")
+        audio = self.out / first["path"]
+        pcm, rate = sf.read(audio, dtype="int16")
+        self.assertEqual((len(pcm), rate, pcm[0]), (25600, 16000, 6400 + 10 * int(first["group"])))
+        self.assertEqual(first["id"], hashlib.sha256(pcm).hexdigest())
+        sf.write(audio, np.zeros(25600), rate)
+        with self.assertRaises(ValueError):
+            self.run_build()
