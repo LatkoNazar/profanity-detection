@@ -64,7 +64,7 @@ def candidates(root, used):
 
 
 def holdout(items):
-    sources = {i["source"] for i in items if not i["event"]}
+    sources = Counter(i["source"] for i in items if not i["event"])
     counts = {}
     for item in items:
         if item["event"] and item["event"][-1] == "both" and item["source"] in sources:
@@ -74,14 +74,8 @@ def holdout(items):
     chosen = set()
     for language in sorted(counts):
         c = counts[language]
-        ranked = sorted(c.keys() - reserved, key=lambda s: (-c[s], s))
-        quota = min(6, max(3, len(c) // 3)) if len(counts) > 1 else 6
-        target = sum(c.values()) / 5
-        for _ in range(min(quota, len(ranked))):
-            source = next((s for s in ranked if c[s] <= target), ranked[-1])
-            chosen.add(source)
-            ranked.remove(source)
-            target -= c[source]
+        ranked = sorted(c.keys() - reserved, key=lambda s: (-min(8, c[s], sources[s]), -c[s], s))
+        chosen.update(ranked[:10])
     if len(chosen) < 3:
         raise ValueError("Need three validation recordings plus training recordings per language")
     return chosen
@@ -145,20 +139,30 @@ def assemble(root, output):
         used.add(item["clip"])
         return True
 
-    for split in (["train"] if rows else ["val", "train"]):
-        pool = [i for i in items if (i["source"] in held) == (split == "val")]
+    def collect(pool, split):
         positives = [i for i in pool if i["event"] and (split == "train" or i["event"][-1] == "both")]
-        needed = sum(add(item, pcm, split) for item, pcm in extract(root, positives))
-        if not needed and not any(r["split"] == split for r in rows):
-            raise ValueError(f"No positives in {split}")
         negatives = sorted((i for i in pool if not i["event"]),
                            key=lambda i: (i["category"] != "near", hashlib.sha256(i["clip"].encode()).digest()))
+        if split == "val":
+            positives.sort(key=lambda i: hashlib.sha256(i["clip"].encode()).digest())
+            positives = positives[:min(8, len(negatives))]
+        needed = sum(add(item, pcm, split) for item, pcm in extract(root, positives))
         while needed:
             if not negatives:
-                raise ValueError(f"Insufficient selected negatives in {split}")
+                raise ValueError(f"Insufficient distinct selected negatives for {pool[0]['source']} in {split}")
             batch, negatives = negatives[:needed], negatives[needed:]
             for item, pcm in extract(root, batch):
                 needed -= add(item, pcm, split)
+
+    if not rows:
+        for source in sorted(held):
+            collect([i for i in items if i["source"] == source], "val")
+        held = {r["group"] for r in rows}
+        if len(held) < 3:
+            raise ValueError("Insufficient distinct validation recordings")
+    collect([i for i in items if i["source"] not in held], "train")
+    if not any(r["split"] == "train" for r in rows):
+        raise ValueError("No positives in train")
     for name in ["provenance.json", "manifest.csv"]:
         temp = output / (name + ".tmp")
         with temp.open("w") as stream:

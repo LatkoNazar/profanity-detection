@@ -24,14 +24,14 @@ class CorpusTest(unittest.TestCase):
         (self.root / "ru").mkdir()
         self.shard("first", range(8))
 
-    def shard(self, name, sources, language="ru", midpoint=1200):
+    def shard(self, name, sources, language="ru", midpoint=1200, shift=0):
         (self.root / language).mkdir(exist_ok=True)
         rows = []
         with (self.root / "index" / f"{language}-{name}.jsonl").open("w") as stream:
             for source in sources:
                 for i, category in enumerate(["core", "core", "near", "background", "background"]):
                     clip = f"{name}-{source}-{i}"
-                    pcm = np.arange(40000, dtype=np.int16) + 10 * source + min(i, 3)
+                    pcm = np.arange(40000, dtype=np.int16) + 10 * source + min(i, 3) + shift
                     audio = io.BytesIO()
                     sf.write(audio, pcm, 16000, format="FLAC")
                     event = ["target", "lemma", "core", midpoint - 100, midpoint + 100, "both" if i == 0 else "asr_only"]
@@ -48,6 +48,18 @@ class CorpusTest(unittest.TestCase):
         build(self.root, self.out)
         with (self.out / "manifest.csv").open() as stream:
             return list(csv.DictReader(stream))
+
+    def test_recording_balance_and_cap(self):
+        for i in range(1, 10):
+            self.shard(f"more{i}", range(3), shift=i * 100)
+        rows = self.run_build()
+        validation = [r for r in rows if r["split"] == "val"]
+        counts = []
+        for group in {r["group"] for r in validation}:
+            labels = [r["label"] for r in validation if r["group"] == group]
+            self.assertEqual(labels.count("0"), labels.count("1"))
+            counts.append(labels.count("1"))
+        self.assertEqual(max(counts), 8)
 
     def test_balanced_languages_and_edge_padding(self):
         self.shard("early", range(8, 12), "uk", 100)
