@@ -2,7 +2,7 @@ import json
 import re
 
 
-def exported_weights(directory):
+def exported_weights(directory, manifest_sha256=None):
     manifest = directory / "export.json"
     if not manifest.is_file():
         raise FileNotFoundError(f"Missing {manifest}. Run python -m approaches.tinyasr_finetuned.export --run RUN")
@@ -10,6 +10,8 @@ def exported_weights(directory):
     for key in ("sha256", "checkpoint_sha256"):
         if not re.fullmatch("[0-9a-f]{64}", info[key]):
             raise ValueError(f"invalid {key} in {manifest}")
+    if manifest_sha256 is not None and info.get("manifest_sha256") != manifest_sha256:
+        raise ValueError("manifest drift from frozen TinyASR evaluation")
     if info["end_step"] <= 0 or not info["run_id"]:
         raise ValueError("expected a completed training run")
     weights = directory / f'{info["sha256"]}.tzf.gz'

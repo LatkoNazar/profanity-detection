@@ -1,5 +1,7 @@
 import argparse
 import gzip
+import hashlib
+import re
 import json
 import os
 from pathlib import Path
@@ -39,6 +41,12 @@ def export(run, *, upstream, cache, python):
     checkpoint = run / "exp/epoch-1.pt"
     if not result["run_id"] or result["end_step"] <= 0 or fetch.sha256(checkpoint) != result["checkpoint_sha256"]:
         raise ValueError("expected a verified checkpoint from a completed run")
+    snapshot = (run / "snapshot.json").read_bytes()
+    if hashlib.sha256(snapshot).hexdigest() != result.get("snapshot_sha256"):
+        raise ValueError("training snapshot SHA-256 mismatch")
+    manifest_sha256 = json.loads(snapshot).get("manifest_sha256")
+    if not isinstance(manifest_sha256, str) or not re.fullmatch("[0-9a-f]{64}", manifest_sha256):
+        raise ValueError("missing frozen manifest SHA-256 in training snapshot")
     if result["start_step"] >= result["end_step"] or result["base_sha256"] != fetch.FILES["checkpoints/float32/en-ru-uk/model.safetensors"]:
         raise ValueError("expected training from pinned TinyASR weights")
     fetch.verify(upstream)
@@ -49,8 +57,8 @@ def export(run, *, upstream, cache, python):
         compressed = _convert(python, upstream, checkpoint, result["end_step"], folder)
         digest = fetch.sha256(compressed)
         predict_weights(np.zeros((1, 16000), np.float32), cache=cache, weights=compressed, sha256=digest)
-        metadata = {key: result[key] for key in ("run_id", "end_step", "checkpoint_sha256")}
-        metadata.update(sha256=digest, upstream=fetch.REVISION)
+        metadata = {key: result[key] for key in ("run_id", "end_step", "checkpoint_sha256", "snapshot_sha256")}
+        metadata.update(sha256=digest, upstream=fetch.REVISION, manifest_sha256=manifest_sha256)
         manifest = folder / "export.json"
         manifest.write_text(json.dumps(metadata, indent=2) + "\n")
         compressed.replace(directory / f"{digest}.tzf.gz")

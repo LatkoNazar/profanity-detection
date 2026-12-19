@@ -1,5 +1,6 @@
 import argparse
 import csv
+import hashlib
 import json
 from collections import Counter
 from importlib import import_module
@@ -8,6 +9,7 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
+from approaches.tinyasr_finetuned import facade as finetuned
 from shared.audio.facade import read_clip
 from shared.tracking.facade import create_run
 from shared.training.facade import digest, read_manifest, select
@@ -70,6 +72,11 @@ def compare(predictors, manifest, *, state, cache, limit=0):
         "positive_count": sum(row["label"] for row in subset.values()),
         "limit": limit, "seed": 42,
     }
+    predictors = dict(predictors)
+    for name, predict in predictors.items():
+        if predict is finetuned.predict:
+            report["manifest_sha256"] = hashlib.sha256(Path(manifest).read_bytes()).hexdigest()
+            predictors[name] = finetuned.bind_export(cache, report["manifest_sha256"])
     pointer = state / "best.json"
     if pointer.exists() and json.loads(pointer.read_text())["validation_hash"] != report["validation_hash"]:
         raise ValueError("validation drift")

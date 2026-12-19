@@ -57,3 +57,21 @@ class FineTunedRuntimeTests(unittest.TestCase):
                 (folder / f"{sha256}.tzf.gz").symlink_to(baseline / "en-ru-uk.tzf.gz")
                 with self.assertRaisesRegex(ValueError, message):
                     predict(np.zeros((1, 16000), np.float32), state=None, cache=cache)
+
+    def test_export_refuses_changed_training_snapshot(self):
+        import hashlib
+        import json
+        from approaches.tinyasr_finetuned.export import export
+
+        with TemporaryDirectory() as directory:
+            run = Path(directory)
+            (run / "exp").mkdir()
+            (run / "exp/epoch-1.pt").write_bytes(b"weights")
+            (run / "snapshot.json").write_text("{}")
+            metadata = dict(run_id="test", start_step=1000, end_step=1001,
+                            checkpoint_sha256=hashlib.sha256(b"weights").hexdigest(),
+                            snapshot_sha256="a" * 64)
+            (run / "result.json").write_text(json.dumps(metadata))
+            with self.assertRaisesRegex(ValueError, "snapshot"):
+                export(run, upstream=run, cache=run, python="missing")
+            self.assertFalse((run / "finetuned").exists())

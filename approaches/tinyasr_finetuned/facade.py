@@ -7,5 +7,13 @@ from .internal.runtime import exported_weights
 
 
 def predict(clips: np.ndarray, *, state, cache) -> list[dict]:
-    weights, sha256 = exported_weights(Path(cache) / "finetuned")
-    return predict_weights(clips, cache=cache, weights=weights, sha256=sha256)
+    return bind_export(cache)(clips, state=state, cache=cache)
+
+
+def bind_export(cache, manifest_sha256=None):
+    weights, sha256 = exported_weights(Path(cache) / "finetuned", manifest_sha256)
+
+    def predict_export(clips, *, state, cache):
+        return predict_weights(clips, cache=cache, weights=weights, sha256=sha256)
+
+    return predict_export
