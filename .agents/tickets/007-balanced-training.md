@@ -1,7 +1,7 @@
 ---
 id: "007-balanced-training"
 title: "Balanced direct CTC with rotating negatives"
-status: ready-for-agent
+status: done
 mode: afk
 blocked_by: [006-direct-ctc]
 spec: ".agents/specs/2026-12-19-direct-ctc.md"

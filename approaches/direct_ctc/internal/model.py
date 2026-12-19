@@ -10,6 +10,7 @@ import torch
 from torch import nn
 
 ALPHABET = "_ абвгґдеёжзийіїєклмнопрстуфхцчшщъыьэюя'-"
+BALANCED_ALPHABET = ALPHABET + "cfku"
 
 
 def digest(path):
@@ -52,46 +53,51 @@ def features(model, audio):
     return values[0, :lengths.item()]
 
 
-def classifier(width):
+def classifier(width, alphabet=ALPHABET):
     return nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 256), nn.GELU(),
-                         nn.Linear(256, len(ALPHABET)))
+                         nn.Linear(256, len(alphabet)))
 
 
-def decode(logits):
+def decode(logits, alphabet=ALPHABET):
     ids = logits.argmax(-1).unique_consecutive().tolist()
-    return "".join(ALPHABET[i] for i in ids if i).split()
+    return "".join(alphabet[i] for i in ids if i).split()
 
 
 @lru_cache(maxsize=1)
 def restore(checkpoint, mtime):
     state = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    if state["alphabet"] != ALPHABET:
+    if state["alphabet"] not in (ALPHABET, BALANCED_ALPHABET):
         raise ValueError("unexpected CTC alphabet")
     model = encoder(Path(state["base"]), state["weights"])
-    head = classifier(state["width"])
+    head = classifier(state["width"], state["alphabet"])
     head.load_state_dict(state["head"])
-    return model, head.eval()
+    return model, head.eval(), state["alphabet"]
 
 
 @torch.no_grad()
 def detect(audio, checkpoint):
-    model, head = restore(checkpoint, checkpoint.stat().st_mtime_ns)
-    return decode(head(features(model, audio)))
+    model, head, alphabet = restore(checkpoint, checkpoint.stat().st_mtime_ns)
+    return decode(head(features(model, audio)), alphabet)
 
 
-def fit(values, plan, steps, lr):
+def batch(values, plan, alphabet):
     lengths = torch.tensor(list(map(len, values)))
     inputs = nn.utils.rnn.pad_sequence(values, batch_first=True)
     targets = []
     for row, length in zip(plan, lengths):
         text = " ".join(row["words"])
-        if any(c not in ALPHABET[1:] for c in text):
+        if any(c not in alphabet[1:] for c in text):
             raise ValueError(f"{row['id']} unknown CTC character in {text!r}")
         if len(text) + sum(a == b for a, b in zip(text, text[1:])) > length:
             raise ValueError(f"{row['id']} insufficient CTC frames")
-        targets.append([ALPHABET.index(c) for c in text])
+        targets.append([alphabet.index(c) for c in text])
     sizes = torch.tensor(list(map(len, targets)))
     labels = torch.tensor([c for target in targets for c in target], dtype=torch.long)
+    return inputs, lengths, labels, sizes
+
+
+def fit(values, plan, steps, lr):
+    inputs, lengths, labels, sizes = batch(values, plan, ALPHABET)
     head = classifier(inputs.size(-1))
     optimizer = torch.optim.AdamW(head.parameters(), lr=lr)
     history = []
