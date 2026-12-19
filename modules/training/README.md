@@ -4,16 +4,16 @@
 
 ```sh
 python -m pip install -r requirements.txt
-export STATE="$PWD/runs/speech"
-export MANIFEST="$PWD/data/experiment/manifest.csv"
+export STATE="$PWD/runs/balanced"
+export MANIFEST="$PWD/data/experiment/balanced/manifest.csv"
 ```
 
 Якщо працюєте у worktree, замість цих двох змінних задайте шляхи до спільних даних і стану основного репозиторію.
 
 ```sh
 ROOT="$(git rev-parse --path-format=absolute --git-common-dir)/.."
-export STATE="$ROOT/runs/speech"
-export MANIFEST="$ROOT/data/experiment/manifest.csv"
+export STATE="$ROOT/runs/balanced"
+export MANIFEST="$ROOT/data/experiment/balanced/manifest.csv"
 ```
 
 Перевірте вибірку, виконайте навчання та запустіть MLflow.

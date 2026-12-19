@@ -12,7 +12,7 @@ python -m modules.corpus.facade --root data/corpus --sync --shards 2
 
 ```sh
 python -m modules.corpus.facade --root data/corpus --sync
-python -m modules.corpus.facade --root data/corpus --output data/experiment
+python -m modules.corpus.facade --root data/corpus --output data/experiment/balanced
 ```
 
 Прапорці `--sync` і `--output` можна поєднати. Ліміт `--shards N` стосується перших N файлів за розміром, включно з раніше отриманими. Завантаження продовжується з файлів `.part`. Перед індексацією команда звіряє SHA-256 з метаданими Hugging Face. Вона пропускає готові індекси. Запускайте лише один процес запису в кожен каталог.
