@@ -7,10 +7,16 @@ from pathlib import Path
 from approaches.direct_ctc.facade import prepare
 
 
+def project_root():
+    if override := os.getenv("DIRECT_ROOT"):
+        return Path(override).resolve()
+    checkout = Path(__file__).resolve().parents[1]
+    return checkout.parent.parent if checkout.parent.name == ".worktrees" else checkout
+
+
 class DirectCTC(unittest.TestCase):
-    @unittest.skipUnless(os.getenv("DIRECT_ROOT"), "requires local speech corpus")
     def test_fixed_real_clips(self):
-        root = Path(os.environ["DIRECT_ROOT"])
+        root = project_root()
         rows = prepare(root, root / "runs/direct006/test")
         self.assertEqual(len({row["id"] for row in rows}), 32)
         self.assertEqual(sum(bool(row["words"]) for row in rows), 16)
@@ -20,11 +26,10 @@ class DirectCTC(unittest.TestCase):
         self.assertEqual(rows[0]["samples"], 48960)
         self.assertEqual(rows[15]["words"], ["съёбывать", "нахуй", "бля", "съёбываю"])
 
-    @unittest.skipUnless(os.getenv("DIRECT_ROOT"), "requires pretrained TinyASR")
     def test_reload(self):
         from approaches.direct_ctc.facade import train
 
-        root = Path(os.environ["DIRECT_ROOT"])
+        root = project_root()
         result = train(root, state=root / "runs/direct006/test")
         self.assertEqual(result["exact"], 32)
         self.assertLess(result["loss"], result["initial_loss"])

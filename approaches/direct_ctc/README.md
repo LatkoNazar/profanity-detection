@@ -8,10 +8,10 @@
 
 ```bash
 .venv/bin/python -m approaches.direct_ctc --steps 500
-DIRECT_ROOT="$PWD" .venv/bin/python -m unittest tests.test_direct_ctc
+.venv/bin/python -m unittest tests.test_direct_ctc
 ```
 
-У робочому дереві вкажіть шлях до основного проєкту через `--root` або `DIRECT_ROOT`. Підготовка й локальний MLflow використовують середовище проєкту. Окремий процес `checkpoints/gpuenv/bin/python` завантажує локальні TinyASR та icefall з `checkpoints/` і працює на двох потоках CPU з вимкненою CUDA.
+У дереві `.worktrees/*` використовуйте `../../.venv/bin/python` і передайте клієнту `--root ../..`. Тести знаходять основний проєкт автоматично. Щоб змінити шлях для тестів, задайте `DIRECT_ROOT`. Підготовка й локальний MLflow використовують середовище проєкту. Окремий процес `checkpoints/gpuenv/bin/python` завантажує локальні TinyASR та icefall з `checkpoints/` і працює на двох потоках CPU з вимкненою CUDA.
 
 Файли запуску лежать у `runs/direct006/<run_id>/`. Каталог `results/` містить план, параметри, історію втрат, час етапів, ваги голови та прогнози з перезавантаженої моделі. MLflow зберігає копії в експерименті `direct-ctc` у `runs/direct006/mlflow.db`. Якщо точних відповідей менше 32, клієнт завершується з помилкою. Розбіжності можна переглянути в `predictions.json`.
 
