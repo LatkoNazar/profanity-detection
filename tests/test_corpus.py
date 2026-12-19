@@ -104,3 +104,49 @@ class CorpusTest(unittest.TestCase):
         sf.write(audio, np.zeros(25600), rate)
         with self.assertRaises(ValueError):
             self.run_build()
+
+
+class SyncTest(unittest.TestCase):
+    def test_pinned_shard_resume_and_index(self):
+        from unittest.mock import MagicMock, patch
+
+        from modules.corpus.facade import sync
+
+        pcm = np.arange(16000, dtype=np.int16)
+        audio = io.BytesIO()
+        sf.write(audio, pcm, 16000, format="FLAC")
+        table = pa.Table.from_pylist([
+            dict(clip_id=str(i), recording_id="group", start=1.0, end=2.0, selected=True,
+                 reference=ref, hypothesis=word, group="verified", audio={"bytes": audio.getvalue()},
+                 words=[dict(word=word, start=0.1, end=0.3)])
+            for i, (ref, word) in enumerate([("Бля!", "бля"), ("", "нахуй"), ("", "гребля"), ("", "небо")])
+        ])
+        data = io.BytesIO()
+        pq.write_table(table, data, row_group_size=2)
+        raw = data.getvalue()
+        sha = "b918a4ff2ef8c56933a06e346f6294cb0f0c686e"
+        digest = hashlib.sha256(raw).hexdigest()
+        repo = MagicMock()
+        repo.json.return_value = dict(sha=sha, siblings=[
+            dict(rfilename=f"data/uk/yodas3.1-uk/{name}.parquet", size=len(raw), lfs={"sha256": digest})
+            for name in ("a", "b")
+        ])
+        chunk = MagicMock()
+        chunk.__enter__.return_value = chunk
+        chunk.status_code = 206
+        chunk.iter_content.return_value = [raw[11:]]
+        with tempfile.TemporaryDirectory() as directory, patch("requests.get", side_effect=[repo, chunk, repo]) as get:
+            root = Path(directory)
+            (root / "uk").mkdir()
+            (root / "uk/a.part").write_bytes(raw[:11])
+            sync(root, shards=1)
+            sync(root, shards=1)
+            self.assertIn(sha, get.call_args_list[0].args[0])
+            self.assertEqual(get.call_args_list[1].kwargs["headers"]["Range"], "bytes=11-")
+            self.assertEqual((root / "uk/a.parquet").read_bytes(), raw)
+            self.assertFalse((root / "uk/b.parquet").exists())
+            rows = [json.loads(line) for line in (root / "index/uk-a.jsonl").read_text().splitlines()]
+            self.assertEqual([r["category"] for r in rows], ["core", "core", "near", "background"])
+            self.assertEqual(rows[0]["events"], [["бля", "блядь", "core", 100, 300, "both"]])
+            self.assertEqual(rows[1]["events"][0][-1], "asr_only")
+            self.assertEqual((rows[3]["rg"], rows[3]["row"]), (1, 1))
