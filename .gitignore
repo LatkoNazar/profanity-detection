@@ -1,0 +1,15 @@
+.worktrees/
+.agents/runtime/
+.agents/evidence/
+.venv/
+__pycache__/
+.env
+data/raw/
+data/yodas/
+checkpoints/
+runs/
+data/corpus/
+mlruns/
+mlartifacts/
+mlflow.db*
+data/experiment/

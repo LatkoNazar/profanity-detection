@@ -1,0 +1,119 @@
+{
+  "$schema": "https://raw.githubusercontent.com/LatkoNazar/agents-workflow/main/schema/workflow.schema.json",
+  "project": {
+    "name": "profanity-detection",
+    "stack": [
+      "Python"
+    ],
+    "defaultBranch": "main"
+  },
+  "kanban": {
+    "provider": "local",
+    "specsDir": ".agents/specs",
+    "ticketsDir": ".agents/tickets",
+    "externalConfig": {
+      "githubRepo": "",
+      "trelloBoardId": "",
+      "linearTeamKey": ""
+    },
+    "labels": {
+      "readyForAgent": "ready-for-agent",
+      "afk": "afk",
+      "hitl": "hitl",
+      "inProgress": "in-progress",
+      "inReview": "in-review",
+      "done": "done"
+    }
+  },
+  "architecture": {
+    "slicingPolicy": "vertical-tracer-bullets",
+    "moduleStyle": "deep-modules",
+    "verticalRoots": [
+      "modules"
+    ],
+    "publicEntrypoints": [
+      "facade.py"
+    ],
+    "forbidCrossInternalImports": true,
+    "contractSync": {
+      "enabled": false,
+      "schemaPath": "contracts/openapi.json",
+      "syncCommand": "./.agents/scripts/verify.sh --contracts-only"
+    },
+    "uiLinter": {
+      "enabled": false,
+      "styleSystem": "tailwind-cva",
+      "command": "./.agents/scripts/lint-ui.sh"
+    },
+    "browserMcp": {
+      "enabled": false,
+      "provider": "chrome-devtools-mcp",
+      "viewports": {
+        "desktop": "1440x900",
+        "mobile": "390x844"
+      }
+    }
+  },
+  "sandbox": {
+    "worktreesDir": ".worktrees",
+    "branchPrefix": "feat/",
+    "portOffsetStep": 100,
+    "devComposeProject": "",
+    "devComposeFile": "",
+    "cloneState": {
+      "postgres": {
+        "enabled": false
+      },
+      "mongodb": {
+        "enabled": false
+      },
+      "redis": {
+        "enabled": false
+      },
+      "copyPaths": [],
+      "dockerVolumes": [],
+      "symlinkPaths": []
+    }
+  },
+  "orchestration": {
+    "defaultTemplate": "sequential-with-review",
+    "availableTemplates": [
+      "single-ticket",
+      "sequential-with-review",
+      "parallel-dag-with-review"
+    ],
+    "maxParallelWorktrees": 1,
+    "maxReviewIterations": 3,
+    "smartZoneLimitTokens": 100000,
+    "mergeStrategy": "pr",
+    "verifyCommand": "./.agents/scripts/verify.sh",
+    "serialVerifyMutex": false,
+    "roles": {
+      "explorer": {
+        "provider": "codex",
+        "model": "default",
+        "agentFile": ".agents/agents/explorer.md"
+      },
+      "implementer": {
+        "provider": "codex",
+        "model": "default",
+        "agentFile": ".agents/agents/implementer.md"
+      },
+      "tester": {
+        "provider": "codex",
+        "model": "default",
+        "agentFile": ".agents/agents/tester.md"
+      },
+      "reviewer": {
+        "provider": "codex",
+        "model": "default",
+        "agentFile": ".agents/agents/reviewer.md"
+      },
+      "merger": {
+        "provider": "codex",
+        "model": "default",
+        "agentFile": ".agents/agents/merger.md"
+      }
+    }
+  }
+}
