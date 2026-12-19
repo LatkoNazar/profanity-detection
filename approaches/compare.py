@@ -13,7 +13,8 @@ from shared.tracking.facade import create_run
 from shared.training.facade import digest, read_manifest, select
 
 
-APPROACHES = ("cnn", "tinyasr")
+DEFAULT_APPROACHES = ("cnn", "tinyasr")
+APPROACHES = (*DEFAULT_APPROACHES, "tinyasr_finetuned")
 
 
 def _metrics(counts):
@@ -101,7 +102,7 @@ def main():
     parser.add_argument("--state", type=Path, default=Path("runs/balanced"))
     parser.add_argument("--cache", type=Path, default=Path("runs/tinyasr"))
     parser.add_argument("--limit", type=int, default=0, help="validation clips, 0 for all")
-    parser.add_argument("--approaches", nargs="+", choices=APPROACHES, default=APPROACHES)
+    parser.add_argument("--approaches", nargs="+", choices=APPROACHES, default=DEFAULT_APPROACHES)
     args = parser.parse_args()
     predictors = {name: import_module(f"approaches.{name}.facade").predict for name in args.approaches}
     if args.audio:
