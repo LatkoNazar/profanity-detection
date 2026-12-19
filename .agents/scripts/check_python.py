@@ -52,7 +52,7 @@ def comments(path, data, original):
 
 
 def boundaries(path, data):
-    owner = path.parts[1] if path.parts[0] == "modules" and len(path.parts) > 2 else None
+    owner = path.parts[:2] if len(path.parts) > 2 else None
     for node in ast.walk(ast.parse(data, filename=str(path))):
         if isinstance(node, ast.Import):
             names = [alias.name for alias in node.names]
@@ -64,8 +64,8 @@ def boundaries(path, data):
             continue
         for name in names:
             match name.split("."):
-                case ["modules", domain, "internal", *_] if domain != owner:
-                    yield f"{path}:{node.lineno}:{node.col_offset + 1}: import modules.{domain}.facade instead"
+                case ["modules" | "approaches" | "shared" as root, domain, "internal", *_] if (root, domain) != owner:
+                    yield f"{path}:{node.lineno}:{node.col_offset + 1}: import {root}.{domain}.facade instead"
 
 
 def main():
@@ -87,7 +87,7 @@ def main():
                    if not name.startswith((".agents/", ".codex/", "vendor/")) and Path(name).is_file())
     base, previous = baseline()
     affected = set(previous) | set(paths("ls-files", "-z", "--others", "--exclude-standard"))
-    changes = [Path(name) for name in affected if not name.startswith((".agents/", ".codex/"))]
+    changes = [Path(name) for name in affected if name == ".agents/scripts/check_python.py" or not name.startswith((".agents/", ".codex/"))]
     domains = None
     if args.module:
         domains = {args.module}

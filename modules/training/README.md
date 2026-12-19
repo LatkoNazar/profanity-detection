@@ -34,26 +34,4 @@ CSV містить `id,path,label,group,split`. ID — SHA-256 декодова�
 
 ## ONNX
 
-Модель містить обчислення log-mel спектрограми. Для одного кліпу mono 16 кГц подайте центральну секунду PCM, коротший сигнал доповніть нулями з обох боків. Невід’ємний логіт означає клас 1.
-
-```python
-import json
-import os
-from pathlib import Path
-
-import numpy as np
-import onnxruntime as ort
-import soundfile as sf
-
-state = Path(os.environ["STATE"])
-run = json.loads((state / "best.json").read_text())["run_id"]
-session = ort.InferenceSession(str(state / "runs" / run / "model.onnx"), providers=["CPUExecutionProvider"])
-pcm, rate = sf.read("clip.wav", dtype="int16")
-assert rate == 16000 and pcm.ndim == 1
-start = max(0, (len(pcm) - 16000) // 2)
-clip = pcm[start:start + 16000]
-pad = 16000 - len(clip)
-x = np.pad(clip.astype("float32") / 32768, (pad // 2, pad - pad // 2))
-logit = session.run(None, {"pcm": x[None]})[0][0]
-print(float(logit), int(logit >= 0))
-```
+[Архітектура CNN та приклад прогнозу](../../approaches/cnn/README.md). Команда навчання викликає `approaches.cnn.facade.train`. Зберігайте для кожної архітектури окремий каталог стану.

@@ -1,21 +1,6 @@
-import hashlib
-
 import numpy as np
-import soundfile as sf
 import torch
 from torch import nn
-
-
-def read_clip(path, expected):
-    pcm, rate = sf.read(path, dtype="int16")
-    if rate != 16000 or pcm.ndim != 1 or not pcm.size:
-        raise ValueError(f"expected mono 16 kHz audio at {path}")
-    if hashlib.sha256(pcm.astype("<i2")).hexdigest() != expected:
-        raise ValueError(f"PCM hash mismatch at {path}")
-    start = max(0, (len(pcm) - 16000) // 2)
-    clip = pcm[start:start + 16000]
-    pad = 16000 - len(clip)
-    return np.pad(clip.astype("float32") / 32768, (pad // 2, pad - pad // 2))
 
 
 class SpeechNet(nn.Module):
@@ -42,15 +27,13 @@ class SpeechNet(nn.Module):
 
 
 def fit(train, validation, checkpoint, epochs, seed, folder, log):
-    import onnxruntime as ort
-
     torch.set_num_threads(1)
     torch.manual_seed(seed)
     model = SpeechNet()
     if checkpoint:
         model.load_state_dict(torch.load(checkpoint, map_location="cpu", weights_only=True))
     optimizer = torch.optim.Adam(model.parameters(), lr=0.002)
-    x, y = train
+    x, y = map(torch.from_numpy, train)
     for epoch in range(epochs):
         total = 0
         for idx in torch.randperm(len(y)).split(16):
@@ -63,16 +46,13 @@ def fit(train, validation, checkpoint, epochs, seed, folder, log):
 
     model.eval()
     torch.save(model.state_dict(), folder / "model.pt")
-    x, y = validation
+    x, y = map(torch.from_numpy, validation)
     with torch.no_grad():
         scores = torch.cat([model(batch) for batch in x.split(16)])
     onnx = folder / "model.onnx"
     torch.onnx.export(model, x[:1], str(onnx), opset_version=17, dynamo=False,
                       input_names=["pcm"], output_names=["logit"])
-    options = ort.SessionOptions()
-    options.intra_op_num_threads = 1
-    session = ort.InferenceSession(str(onnx), options, providers=["CPUExecutionProvider"])
-    value = np.concatenate([session.run(None, {"pcm": row[None]})[0] for row in x.numpy()])
+    value = logits(onnx, x.numpy())
     np.testing.assert_allclose(value, scores.numpy(), atol=1e-4, rtol=1e-4)
     predicted = scores >= 0
     hits = int((predicted & y.bool()).sum())
@@ -85,3 +65,12 @@ def fit(train, validation, checkpoint, epochs, seed, folder, log):
         "onnx_checked": len(value),
         "onnx_max_error": float(np.abs(value - scores.numpy()).max()),
     }
+
+
+def logits(onnx, clips):
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 1
+    session = ort.InferenceSession(str(onnx), options, providers=["CPUExecutionProvider"])
+    return np.concatenate([session.run(None, {"pcm": row[None]})[0] for row in clips])
