@@ -10,11 +10,17 @@ mode = parser.add_mutually_exclusive_group()
 mode.add_argument("--steps", type=int, default=500)
 mode.add_argument("--epochs", type=int)
 mode.add_argument("--v2", choices=["probe", "e04", "probe-e05", "e05"])
+mode.add_argument("--e06", nargs=2, type=Path, metavar=("E04", "E05"))
 parser.add_argument("--seed", type=int, default=42)
 parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
 args = parser.parse_args()
 if args.device == "cuda" and not args.v2:
     parser.error("--device cuda requires --v2")
+if args.e06:
+    from .internal.rescore import compare
+
+    print(json.dumps(compare(args.root, args.e06), indent=2))
+    raise SystemExit
 if args.v2:
     folder = "probe-cuda" if args.v2 == "probe" and args.device == "cuda" else args.v2
     series = "direct009" if args.v2.endswith("e05") else "direct008"

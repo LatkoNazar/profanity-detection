@@ -1,7 +1,7 @@
 ---
 id: "010-ctc-metrics"
 title: "E06. Посимвольна переоцінка E04 та E05"
-status: ready-for-agent
+status: done
 mode: afk
 blocked_by: []
 spec: ".agents/specs/2026-12-20-ctc-heads.md"
