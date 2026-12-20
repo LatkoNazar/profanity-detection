@@ -7,6 +7,7 @@ from tempfile import TemporaryDirectory
 
 from .internal.background import screen
 from .internal.labels import EXTRA_SIGNALS, classify, coverage
+from .internal.repair import repair
 from .internal.snapshot import verify
 from .internal.sources import attach, controls, digest, index, positives, records
 
@@ -18,6 +19,7 @@ class BuildConfig:
     seed: int = 42
     frozen: bool = False
     model: str = "TinyASR en-ru-uk"
+    reviews: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -77,9 +79,12 @@ def _publish(output, manifests, summary):
 
 
 def build(config: BuildConfig) -> BuildReport:
-    output = config.output or config.root / "runs/dataset_v3"
+    version = "dataset_v3_1" if config.reviews is not None else "dataset_v3"
+    output = config.output or config.root / "runs" / version
     if output.exists():
         raise FileExistsError(output)
+    if config.reviews is not None:
+        return _publish(output, *repair(config))
     rows, held, windows, groups, reserved, forms, summary = _audit(config)
     accepted = [row for row in rows if row["selected"]]
     rejected = [row for row in rows if not row["selected"]]
