@@ -23,8 +23,8 @@ def train(root, *, state, steps=500, seed=42, lr=None, config=None, data=None):
         mode = config.get("series") or ("e04" if data and data.get("version") == "v2" else None)
     if lr is None:
         lr = 0.001 if mode else 0.003
-    if mode == "e04" and lr != 0.001:
-        raise ValueError("E04 requires a learning rate of 0.001")
+    if mode in ("e04", "e05", "probe-e05") and lr != 0.001:
+        raise ValueError(f"{mode.upper()} requires a learning rate of 0.001")
     if config is not None:
         from .internal.experiment import train_balanced
 
