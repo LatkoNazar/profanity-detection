@@ -25,3 +25,9 @@ def benchmark(features, *, checkpoint):
     from .internal.model import TemporalHead
 
     return ctc.benchmark(features, checkpoint=checkpoint, factory=TemporalHead)
+
+
+def temporal_head(width, alphabet):
+    from .internal.model import TemporalHead
+
+    return TemporalHead(width, alphabet)

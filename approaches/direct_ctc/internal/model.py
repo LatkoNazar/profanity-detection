@@ -65,7 +65,10 @@ def classifier(width, alphabet=ALPHABET):
 
 
 def decode(logits, alphabet=ALPHABET):
-    ids = logits.argmax(-1).unique_consecutive().tolist()
+    ids = logits.argmax(-1)
+    if not isinstance(alphabet, str):
+        return alphabet.decode(ids.tolist())
+    ids = ids.unique_consecutive().tolist()
     return "".join(alphabet[i] for i in ids if i).split()
 
 
@@ -91,12 +94,16 @@ def batch(values, plan, alphabet):
     inputs = nn.utils.rnn.pad_sequence(values, batch_first=True)
     targets = []
     for row, length in zip(plan, lengths):
-        text = " ".join(row["words"])
-        if any(c not in alphabet[1:] for c in text):
-            raise ValueError(f"{row['id']} unknown CTC character in {text!r}")
-        if len(text) + sum(a == b for a, b in zip(text, text[1:])) > length:
+        if isinstance(alphabet, str):
+            text = " ".join(row["words"])
+            if any(c not in alphabet[1:] for c in text):
+                raise ValueError(f"{row['id']} unknown CTC character in {text!r}")
+            target = [alphabet.index(c) for c in text]
+        else:
+            target = alphabet.encode(row["words"])
+        if len(target) + sum(a == b for a, b in zip(target, target[1:])) > length:
             raise ValueError(f"{row['id']} insufficient CTC frames")
-        targets.append([alphabet.index(c) for c in text])
+        targets.append(target)
     sizes = torch.tensor(list(map(len, targets)))
     labels = torch.tensor([c for target in targets for c in target], dtype=torch.long)
     return inputs, lengths, labels, sizes
