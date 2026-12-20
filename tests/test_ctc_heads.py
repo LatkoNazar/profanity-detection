@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from approaches.direct_ctc.facade import evaluate, frame_scores, train
+from approaches.direct_ctc.facade import evaluate, frame_scores, predict_cached, train
 from tests.test_direct_ctc import project_root
 
 
@@ -24,6 +24,20 @@ class Heads(unittest.TestCase):
         row = dict(words=words, prediction=words, quality="agreed")
         self.assertEqual(evaluate([row])["hits"], 3)
         self.assertEqual(evaluate([dict(row, prediction=["б", "а", "а"])])["hits"], 2)
+
+    def test_decoding_excludes_padding(self):
+        head = torch.nn.Linear(1, 4)
+        with torch.no_grad():
+            head.weight.copy_(torch.tensor([[0.], [20.], [0.], [0.]]))
+            head.bias.copy_(torch.tensor([0., 0., 10., 0.]))
+        rows = [dict(id="short", words=["а"]), dict(id="long", words=["аб"])]
+        with tempfile.TemporaryDirectory() as cache:
+            np.save(Path(cache) / "short.npy", np.array([[1.]], dtype=np.float32))
+            np.save(Path(cache) / "long.npy", np.array([[1.], [0.]], dtype=np.float32))
+            predictions = predict_cached(head, Path(cache), rows, batch_size=2,
+                                         alphabet="_аб ", vocabulary={"а", "аб"})
+        for decoder in ("prediction", "beam"):
+            self.assertEqual([row[decoder] for row in predictions], [["а"], ["аб"]])
 
     def test_probe(self):
         root = project_root()

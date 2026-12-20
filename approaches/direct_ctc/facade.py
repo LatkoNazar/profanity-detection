@@ -107,3 +107,11 @@ def frame_scores(features, *, checkpoint):
     from .internal.model import scores
 
     return scores(features, Path(checkpoint))
+
+
+def predict_cached(head, cache, rows, *, batch_size, alphabet, vocabulary=None):
+    from .internal.beam import trie
+    from .internal.series import predict
+
+    lexicon = None if vocabulary is None else trie(vocabulary)
+    return predict(head, cache, rows, batch_size, alphabet, lexicon)
