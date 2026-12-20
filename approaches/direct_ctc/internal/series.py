@@ -7,16 +7,16 @@ import numpy as np
 import torch
 from torch.nn.functional import ctc_loss
 
-from .model import batch, checksum, classifier, decode, encoder, features
+from .model import batch, checksum, classifier, decode, digest, encoder, feature_key, features
 from .scoring import evaluate
 from .beam import decode_beam, trie
 
 
 def path(folder, row):
-    return folder / (row.get("pcm_sha256", row["id"]) + ".npy")
+    return folder / (feature_key(row) + ".npy")
 
 
-def extract(base, folder, cache, rows, weights, device):
+def extract(base, folder, cache, rows, weights, device, write_hashes):
     missing = [row for row in rows if not path(cache, row).exists()]
     if not missing:
         return
@@ -26,7 +26,10 @@ def extract(base, folder, cache, rows, weights, device):
         values = features(model, audio)
         temporary = path(folder.parent, row)
         np.save(temporary, values.cpu().numpy())
-        temporary.replace(path(cache, row))
+        target = path(cache, row)
+        temporary.replace(target)
+        if write_hashes:
+            target.with_suffix(".sha256").write_text(digest(target))
 
 
 def batches(cache, rows, size, alphabet):
@@ -58,7 +61,7 @@ def run(base, folder, cache):
         if checksum(plan["rows"]) != plan["sha256"]:
             raise ValueError(f"changed plan for epoch {i}")
         plans.append(plan["rows"])
-    selected = {r["id"]: r for rows in [validation, *plans] for r in rows}
+    selected = {path(cache, r): r for rows in [validation, *plans] for r in rows}
     device = torch.device(config["device"])
     if device.type == "cuda":
         if not torch.cuda.is_available():
@@ -66,7 +69,7 @@ def run(base, folder, cache):
         runtime = dict(gpu=torch.cuda.get_device_name(), torch=str(torch.__version__), cuda=torch.version.cuda)
         (folder / "runtime.json").write_text(json.dumps(runtime))
         print(json.dumps(runtime), flush=True)
-    extract(base, folder, cache, selected.values(), config["weights"], device)
+    extract(base, folder, cache, selected.values(), config["weights"], device, config.get("recipe") == "e05")
     alphabet = config["alphabet"]
     baseline = "recipe" in config
     vocab = {w for row in plans[0] for w in row["words"]}
@@ -82,6 +85,11 @@ def run(base, folder, cache):
             batch([torch.from_numpy(values)], [row], alphabet)
     torch.manual_seed(config["seed"])
     head = classifier(width, alphabet).to(device)
+    if config.get("recipe") == "e05":
+        import hashlib
+
+        initial = {k: hashlib.sha256(v.cpu().numpy()).hexdigest() for k, v in head.state_dict().items()}
+        (folder / "initial.json").write_text(json.dumps(initial))
     optimizer = torch.optim.AdamW(head.parameters(), lr=config["lr"])
     history = []
     size = config["batch_size"]

@@ -14,6 +14,10 @@ BALANCED_ALPHABET = ALPHABET + "cfku"
 V2_ALPHABET = BALANCED_ALPHABET + "gin"
 
 
+def feature_key(row):
+    return row.get("feature_key", row.get("pcm_sha256", row["id"]))
+
+
 def digest(path):
     with path.open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()

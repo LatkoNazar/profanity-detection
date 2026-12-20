@@ -78,7 +78,7 @@ def dataset(root):
 
 
 def plan_epoch(dataset, *, seed, epoch, recipe="original"):
-    if recipe != "original":
+    if recipe != "original" and not (recipe == "e05" and dataset.get("version") == "v2"):
         raise ValueError("unknown recipe")
     positives, pool = dataset["positive"], dataset["negative"]
     count = len(positives)
@@ -107,6 +107,10 @@ def plan_epoch(dataset, *, seed, epoch, recipe="original"):
             indices.extend(order[:cursor])
     rows = positives + [pool[i] for i in indices]
     random.Random(f"{seed}:{epoch}").shuffle(rows)
-    if dataset.get("version") == "v2":
+    if recipe == "e05":
+        from .augmentation import assign
+
+        rows = assign(rows, positives, seed, epoch)
+    elif dataset.get("version") == "v2":
         rows = [dict(r, variant=recipe) for r in rows]
     return dict(epoch=epoch, seed=seed, rows=rows, sha256=checksum(rows))

@@ -6,9 +6,10 @@ from time import perf_counter
 import numpy as np
 
 from shared.tracking.facade import create_run
+from .augmentation import RECIPE, prepare_variant
 from .balanced import checksum, dataset, plan_epoch
 from .v2 import VALIDATION, V2_ALPHABET, load, original
-from .model import BALANCED_ALPHABET, digest
+from .model import BALANCED_ALPHABET, digest, feature_key
 
 
 def train_balanced(root, state, config, data, seed, lr, mode):
@@ -17,21 +18,24 @@ def train_balanced(root, state, config, data, seed, lr, mode):
     state = state.resolve()
     weights = digest(base / "tinyasr/checkpoints/float32/en-ru-uk/model.safetensors")
     device = "cpu"
+    augmented = mode in ("probe-e05", "e05")
     if mode:
         config = config.copy()
         device = config.pop("device", "cpu")
         if device not in ("cpu", "cuda"):
             raise ValueError("unknown device")
-        if mode not in ("probe", "e04") or seed != 42:
-            raise ValueError("expected probe or e04 with seed 42")
+        if mode not in ("probe", "e04", "e05", "probe-e05") or seed != 42:
+            raise ValueError("expected a v2 series with seed 42")
         full = load(root, root / "runs/dataset_v2/combined.jsonl", root / VALIDATION)
         if data is not None and data != full:
             raise ValueError("changed Dataset v2")
         data = full
         if mode == "probe":
             data = dict(full, positive=full["positive"][744:748])
+        elif mode == "probe-e05":
+            data = dict(full, positive=full["positive"][744:749])
         config = {k: v for k, v in config.items() if k != "series"}
-        epochs = 1 if mode == "probe" else 5
+        epochs = 1 if mode.startswith("probe") else 5
         config.setdefault("epochs", epochs)
         if config["epochs"] != epochs or config.get("batch_size", 4) != 4:
             raise ValueError("unexpected v2 schedule")
@@ -73,20 +77,29 @@ def train_balanced(root, state, config, data, seed, lr, mode):
             options.update(series=mode, policy="local research only, no publication, no promotion",
                            alphabet=V2_ALPHABET, alphabet_version=2, recipe="original",
                            beam_width=16, **{k + "_sha256": v for k, v in data["hashes"].items()})
+        if augmented:
+            options.update(recipe="e05", transforms=RECIPE)
         for key, value in options.items():
             client.log_param(run_id, key, value)
         for name, value in (("config", options), ("validation", data["validation"]),
                             ("duplicate_pcm_excluded", full["duplicate_pcm_excluded"])):
             (artifacts / f"{name}.json").write_text(json.dumps(value, ensure_ascii=False))
-        selected = {r["id"]: r for r in data["validation"]}
+        selected = {feature_key(r): r for r in data["validation"]}
         for epoch in range(options["epochs"]):
-            plan = plan_epoch(data, seed=seed, epoch=epoch)
+            plan = plan_epoch(data, seed=seed, epoch=epoch, recipe=options.get("recipe", "original"))
+            if augmented:
+                plan["schedule_sha256"] = plan["sha256"]
+                plan["rows"] = [prepare_variant(root, r, seed, folder, cache) for r in plan["rows"]]
+                plan["sha256"] = checksum(plan["rows"])
             (artifacts / f"epoch-{epoch}.json").write_text(json.dumps(plan, ensure_ascii=False))
-            selected.update((r["id"], r) for r in plan["rows"])
+            selected.update((feature_key(r), r) for r in plan["rows"])
         for key, row in selected.items():
-            pcm = row.get("pcm_sha256", key)
-            if not (cache / f"{pcm}.npy").exists():
-                np.save(folder / pcm, original(root, row))
+            if augmented:
+                if "feature_key" not in row:
+                    prepare_variant(root, row, seed, folder, cache)
+                continue
+            if not (cache / f"{key}.npy").exists():
+                np.save(folder / key, original(root, row))
         environment = dict(os.environ, OMP_NUM_THREADS="1")
         if device == "cpu":
             environment["CUDA_VISIBLE_DEVICES"] = ""
@@ -96,8 +109,7 @@ def train_balanced(root, state, config, data, seed, lr, mode):
         metrics = json.loads((artifacts / "metrics.json").read_text())
         metrics["total_seconds"] = perf_counter() - start
         if mode:
-            metrics["cache_bytes"] = sum((cache / (r.get("pcm_sha256", k) + ".npy")).stat().st_size
-                                         for k, r in selected.items())
+            metrics["cache_bytes"] = sum((cache / f"{key}.npy").stat().st_size for key in selected)
             metrics["artifact_bytes"] = sum(p.stat().st_size for p in artifacts.iterdir())
             for key in ("cache_bytes", "artifact_bytes"):
                 client.log_metric(run_id, key, metrics[key])

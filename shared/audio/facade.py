@@ -8,6 +8,35 @@ import numpy as np
 import soundfile as sf
 
 
+def augment(audio, *, recipe, seed):
+    from scipy.signal import lfilter, resample_poly
+
+    if (audio.dtype != np.float32 or audio.ndim != 1 or not audio.size
+            or not np.isfinite(audio).all() or np.max(np.abs(audio)) > 1):
+        raise ValueError("expected finite mono float32 PCM within [-1, 1]")
+    x = audio.astype(np.float64)
+    if recipe == "original":
+        return audio.copy()
+    if recipe == "gain":
+        y = x * 10 ** (-4 / 20)
+    elif recipe == "noise":
+        noise = np.random.Generator(np.random.PCG64(seed)).standard_normal(x.size)
+        y = x + noise * np.sqrt(np.mean(x*x) / np.mean(noise*noise)) / 10
+    elif recipe == "bass":
+        a = 10 ** (4 / 40)
+        omega = 2 * np.pi * 200 / 16000
+        c = np.cos(omega)
+        beta = np.sqrt(2 * a) * np.sin(omega)
+        p, m = a + 1, a - 1
+        b = a * np.array([p - m*c + beta, 2*(m - p*c), p - m*c - beta])
+        y = lfilter(b, [p + m*c + beta, -2*(m + p*c), p + m*c - beta], x)
+    elif recipe == "speed":
+        y = resample_poly(x, 20, 21, window=("kaiser", 5.0))
+    else:
+        raise ValueError("unknown audio recipe")
+    return (y / max(1, np.max(np.abs(y)))).astype(np.float32)
+
+
 def read_clip(path, expected=None):
     pcm, rate = sf.read(path, dtype="int16")
     if rate != 16000 or pcm.ndim != 1 or not pcm.size:
