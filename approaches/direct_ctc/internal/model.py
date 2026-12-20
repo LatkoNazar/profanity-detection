@@ -155,3 +155,11 @@ if __name__ == "__main__":
 
 def checksum(rows):
     return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
+
+
+@torch.no_grad()
+def scores(features, checkpoint):
+    state = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    head = classifier(state["width"], state["alphabet"])
+    head.load_state_dict(state["head"])
+    return head.eval()(torch.as_tensor(features)).numpy()

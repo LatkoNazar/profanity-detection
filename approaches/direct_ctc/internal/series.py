@@ -52,7 +52,7 @@ def predict(head, cache, rows, size, alphabet, lexicon=None):
     return predictions
 
 
-def run(base, folder, cache):
+def run(base, folder, cache, factory=classifier):
     start = perf_counter()
     config = json.loads((folder / "config.json").read_text())
     validation = json.loads((folder / "validation.json").read_text())
@@ -71,10 +71,14 @@ def run(base, folder, cache):
         runtime = dict(gpu=torch.cuda.get_device_name(), torch=str(torch.__version__), cuda=torch.version.cuda)
         (folder / "runtime.json").write_text(json.dumps(runtime))
         print(json.dumps(runtime), flush=True)
-    extract(base, folder, cache, selected.values(), config["weights"], device, config.get("recipe") == "e05")
+    comparison = "cache_sha256" in config
+    if not comparison:
+        extract(base, folder, cache, selected.values(), config["weights"], device, config.get("recipe") == "e05")
     alphabet = config["alphabet"]
     baseline = "recipe" in config
     vocab = {w for row in plans[0] for w in row["words"]}
+    if comparison:
+        vocab = set(json.loads((folder / "vocabulary.json").read_text()))
     lexicon = trie(vocab) if baseline else None
     width = np.load(path(cache, validation[0])).shape[-1]
     if baseline:
@@ -86,7 +90,7 @@ def run(base, folder, cache):
                 raise ValueError(f"invalid features for {row['id']}")
             batch([torch.from_numpy(values)], [row], alphabet)
     torch.manual_seed(config["seed"])
-    head = classifier(width, alphabet).to(device)
+    head = factory(width, alphabet).to(device)
     if config.get("recipe") == "e05":
         import hashlib
 
@@ -109,7 +113,7 @@ def run(base, folder, cache):
         checkpoint = folder / (f"head-{epoch}.pt" if baseline else "head.pt")
         torch.save(dict(head={k: v.cpu() for k, v in head.state_dict().items()}, base=str(base), weights=config["weights"],
                         alphabet=alphabet, width=width), checkpoint)
-        restored = classifier(width, alphabet).to(device)
+        restored = factory(width, alphabet).to(device)
         restored.load_state_dict(torch.load(checkpoint, weights_only=True)["head"])
         predictions = predict(restored.eval(), cache, validation, size, alphabet, lexicon)
         report = dict(epoch=epoch, loss=total/len(rows), seconds=perf_counter()-start,
@@ -131,6 +135,12 @@ def run(base, folder, cache):
         history.append(report)
         print(json.dumps(report), flush=True)
         (folder / f"validation-{epoch}.json").write_text(json.dumps(predictions, ensure_ascii=False))
+    if comparison:
+        from shared.ctc.facade import benchmark
+
+        stats = benchmark(restored, np.load(path(cache, validation[0])))
+        (folder / "benchmark.json").write_text(json.dumps(stats))
+        restored.to(device)
     training = predict(restored, cache, rows, size, alphabet)
     report = {**report, **{"train_" + k: v for k, v in evaluate(training).items()}}
     for name, value in (("history", history), ("metrics", report), ("predictions", predictions),

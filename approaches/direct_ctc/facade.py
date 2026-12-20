@@ -21,6 +21,11 @@ def train(root, *, state, steps=500, seed=42, lr=None, config=None, data=None):
     mode = None
     if config is not None:
         mode = config.get("series") or ("e04" if data and data.get("version") == "v2" else None)
+    if mode == "e08":
+        from shared.ctc.facade import compare_head
+
+        return compare_head(root, state, config, data, seed, .001 if lr is None else lr,
+                            runner="approaches.direct_ctc.internal.series")
     if lr is None:
         lr = 0.001 if mode else 0.003
     if mode in ("e04", "e05", "probe-e05") and lr != 0.001:
@@ -96,3 +101,17 @@ def audit(root, *, plans, validation, manifest):
     from .internal.audit import inspect_data
 
     return inspect_data(root, plans, validation, manifest)
+
+
+def frame_scores(features, *, checkpoint):
+    from .internal.model import scores
+
+    return scores(features, Path(checkpoint))
+
+
+def predict_cached(head, cache, rows, *, batch_size, alphabet, vocabulary=None):
+    from .internal.beam import trie
+    from .internal.series import predict
+
+    lexicon = None if vocabulary is None else trie(vocabulary)
+    return predict(head, cache, rows, batch_size, alphabet, lexicon)
