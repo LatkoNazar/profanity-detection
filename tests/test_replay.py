@@ -35,6 +35,10 @@ class Replay(unittest.TestCase):
             self.assertEqual(len(data["full"]["clips"]), 64)
             self.assertEqual(data["full"]["metrics"]["cer"], 130 / 235)
             self.assertEqual(len(data["mask_half"]["clips"]), 64)
+            self.assertTrue(any(clip["frames"] % 2 for clip in data["full"]["clips"]))
+            for full, deleted in zip(data["full"]["clips"], data["delete_half"]["clips"], strict=True):
+                self.assertEqual(deleted["id"], full["id"])
+                self.assertEqual(deleted["frames"], (full["frames"] + 1) // 2)
             self.assertEqual(data["full"]["metrics"]["token_matches"], 30)
             self.assertEqual(data["alpha_05"]["metrics"]["empty_positive"], 4)
             self.assertEqual(data["alpha_0"]["metrics"]["fp"], 24)

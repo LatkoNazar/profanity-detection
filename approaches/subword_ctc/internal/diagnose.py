@@ -66,6 +66,7 @@ def variants(head):
                 conv.bias.mul_(alpha)
         yield name, model
     yield "mask_half", head
+    yield "delete_half", head
 
 
 def predict(head, batches, codec, variant, folder, writer):
@@ -75,6 +76,9 @@ def predict(head, batches, codec, variant, folder, writer):
         features = inputs.cuda()
         if variant == "mask_half":
             features[:, 1::2] = 0
+        elif variant == "delete_half":
+            features = features[:, ::2]
+            lengths = (lengths + 1) // 2
         with torch.no_grad():
             outputs = head(features)
         for row, values, n, x in zip(rows, outputs, lengths, features, strict=True):
