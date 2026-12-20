@@ -1,10 +1,10 @@
 from functools import partial
 from pathlib import Path
 
-from approaches.temporal_ctc.facade import temporal_head
 from shared.ctc.facade import compare_head
 from .internal.codec import load, tokenizer
 from .internal.experiment import prepare
+from .internal.gate_run import select_dev
 
 SERIES = {128: "e11", 256: "e12", 512: "e13"}
 
@@ -19,10 +19,13 @@ def predict(features, *, checkpoint):
 
     state = torch.load(checkpoint, weights_only=True, map_location="cpu")
     codec = load(Path(checkpoint).parent, state["tokenizer_sha256"])
-    head = temporal_head(state["width"], codec)
-    head.load_state_dict(state["head"])
+    from .internal.gated import restore
+
+    head = restore(state, codec)
     with torch.inference_mode():
-        return codec.decode(head.eval()(torch.from_numpy(features)).argmax(-1).tolist())
+        logits = head.eval()(torch.from_numpy(features))
+        logits[..., 0] += state.get("blank_shift", 0.)
+        return codec.decode(logits.argmax(-1).tolist())
 
 
 def diagnose(root, *, state, size):
@@ -41,3 +44,9 @@ def probe_stacks(root, *, state, smoke=False):
     from .internal.probes import compare
 
     return compare(Path(root).resolve(), Path(state).resolve(), smoke)
+
+
+def gate(root, *, state, probe=False):
+    from .internal.gate_run import experiment
+
+    return experiment(Path(root).resolve(), Path(state).resolve(), probe)

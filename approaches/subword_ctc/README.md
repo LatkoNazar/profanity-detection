@@ -60,3 +60,12 @@ OMP_NUM_THREADS=1 python -m approaches.subword_ctc --stacks --state runs/direct0
 * Заморожений TinyASR обробляє по одному кліпу без доповнення. До виходу кожного стека застосовуємо штатний `downsample_output`, зокрема до останньої неповної пари. Довжина має збігатися з об’єднаним виходом, а його відносне L2-відхилення від кешу E04 має бути меншим за 1%. Для CKA відносно об’єднаного виходу та ефективного рангу беремо всі дійсні кадри 64 кліпів 007.
 * Після LayerNorm без параметрів навчаємо лінійний шар до 128 логітів BPE E11. Кожна проба отримує 10 однакових проходів по 256 батчів із чотирьох кліпів, AdamW з кроком 0,001 і середню за кліпами CTC-втрату. Довжини виключають доповнення з CTC, greedy та вимірів 016. Ширини 192, 256, 384, 512, 384, 256 і 512 дають різну кількість параметрів. Цей дослід не визначає найкращий стек для іншої голови чи повного навчального плану.
 * Кожен запуск MLflow має власний каталог `<run_id>/results` з планом `train.json`, конфігурацією, вагами, подіями TensorBoard і `report.json` з прогнозами, помилками та градієнтами. Використовуйте ці дані лише для локального досліду. Проби не змінюють E11 чи протокол E14.
+
+## E14
+
+Run `python -m approaches.subword_ctc --root "$ROOT" --gate` from the project environment.
+Use `--probe` to train on two batches only. The full CUDA run checks E11 against E04,
+uses the same five plans and BPE128 model, and multiplies each residual CNN channel
+by a learned sigmoid initialized at 0.5. The first and last batch of each epoch
+supply layer diagnostics. Each saved checkpoint must reproduce the last batch logits
+exactly. Training reads the control manifest for integrity checks only.
