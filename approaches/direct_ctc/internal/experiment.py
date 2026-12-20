@@ -116,9 +116,10 @@ def train_balanced(root, state, config, data, seed, lr, mode):
             (artifacts / "metrics.json").write_text(json.dumps(metrics))
         for entry in json.loads((artifacts / "history.json").read_text()):
             for key, value in entry.items():
-                client.log_metric(run_id, key, value, step=entry["epoch"])
+                if value is not None:
+                    client.log_metric(run_id, key, value, step=entry["epoch"])
         for key, value in metrics.items():
-            if key == "total_seconds" or key.startswith("train_"):
+            if value is not None and (key == "total_seconds" or key.startswith("train_")):
                 client.log_metric(run_id, key, value, step=metrics["epoch"])
         client.log_artifacts(run_id, str(artifacts))
         client.set_terminated(run_id)

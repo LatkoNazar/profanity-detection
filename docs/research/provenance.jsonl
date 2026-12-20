@@ -143,3 +143,6 @@
 {"path":"runs/direct009/gpu.log","sha256":"58b13ae3e3d3902b5d8d6cd9dcd539e616a355abc64abb7c15f56a30d840ab61"}
 {"path":"runs/direct008/gpu.log","sha256":"513e54e8c5f287ac828a2b663d23fc5b6bf6650bd8ed763e2e75bd52f9661760"}
 {"path":"runs/gap_diagnostic_01/E05_replay.json","sha256":"cce735c8317a449cde32769c37687f23126b12109a7c6ab15f182d9477e60c5f"}
+{"path":"runs/direct007/validation.json","sha256":"c1d8b0f5711994656b3e1771dd787c90acca431bd45bd2b5b7c67f60b30630db"}
+{"path":"runs/direct010/b912930f65a94c9ea96e116e99807b0e/results/report.json","sha256":"fe71bd8dd67561ada78c786fadac56febeeec48ef1534872d580d5c7a529c323"}
+{"path":"runs/direct010/mlflow.db","experiments":{"0":"Default","1":"direct-ctc"},"runs":[["b912930f65a94c9ea96e116e99807b0e",1,"FINISHED"]],"logical_sha256":"ccb6ab2dd4b607ae307d187bd66c1729a2a9afab9c29017348efd881a2d5acad"}
