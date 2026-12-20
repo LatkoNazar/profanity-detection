@@ -7,40 +7,43 @@ import numpy as np
 import torch
 from torch.nn.functional import ctc_loss
 
-from .model import BALANCED_ALPHABET, batch, classifier, decode, encoder, features
+from .model import batch, checksum, classifier, decode, encoder, features
 from .scoring import evaluate
+from .beam import decode_beam, trie
 
 
 def path(folder, row):
-    return folder / (row["id"] + ".npy")
+    return folder / (row.get("pcm_sha256", row["id"]) + ".npy")
 
 
-def extract(base, folder, cache, rows, weights):
+def extract(base, folder, cache, rows, weights, device):
     missing = [row for row in rows if not path(cache, row).exists()]
     if not missing:
         return
-    model = encoder(base, weights)
+    model = encoder(base, weights).to(device)
     for row in missing:
         audio = np.load(path(folder.parent, row))
         values = features(model, audio)
         temporary = path(folder.parent, row)
-        np.save(temporary, values.numpy())
+        np.save(temporary, values.cpu().numpy())
         temporary.replace(path(cache, row))
 
 
-def batches(cache, rows, size):
+def batches(cache, rows, size, alphabet):
     for offset in range(0, len(rows), size):
         subset = rows[offset:offset+size]
         values = [torch.from_numpy(np.load(path(cache, r))) for r in subset]
-        yield subset, batch(values, subset, BALANCED_ALPHABET)
+        yield subset, batch(values, subset, alphabet)
 
 
 @torch.no_grad()
-def predict(head, cache, rows, size):
+def predict(head, cache, rows, size, alphabet, lexicon=None):
     predictions = []
-    for subset, (inputs, lengths, _, _) in batches(cache, rows, size):
-        for logits, n, row in zip(head(inputs), lengths, subset):
-            predictions.append(dict(row, frames=int(n), prediction=decode(logits[:n], BALANCED_ALPHABET)))
+    for subset, (inputs, lengths, _, _) in batches(cache, rows, size, alphabet):
+        for logits, n, row in zip(head(inputs.to(next(head.parameters()).device)).cpu(), lengths, subset):
+            predictions.append(dict(row, frames=int(n), prediction=decode(logits[:n], alphabet)))
+            if lexicon is not None:
+                predictions[-1]["beam"] = decode_beam(logits[:n], alphabet, lexicon)
     return predictions
 
 
@@ -49,39 +52,76 @@ def run(base, folder, cache):
     config = json.loads((folder / "config.json").read_text())
     validation = json.loads((folder / "validation.json").read_text())
     torch.set_num_threads(1)
-    plans = [json.loads((folder / f"epoch-{i}.json").read_text())["rows"]
-             for i in range(config["epochs"])]
+    plans = []
+    for i in range(config["epochs"]):
+        plan = json.loads((folder / f"epoch-{i}.json").read_text())
+        if checksum(plan["rows"]) != plan["sha256"]:
+            raise ValueError(f"changed plan for epoch {i}")
+        plans.append(plan["rows"])
     selected = {r["id"]: r for rows in [validation, *plans] for r in rows}
-    extract(base, folder, cache, selected.values(), config["weights"])
+    device = torch.device(config["device"])
+    if device.type == "cuda":
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA requested but unavailable")
+        runtime = dict(gpu=torch.cuda.get_device_name(), torch=str(torch.__version__), cuda=torch.version.cuda)
+        (folder / "runtime.json").write_text(json.dumps(runtime))
+        print(json.dumps(runtime), flush=True)
+    extract(base, folder, cache, selected.values(), config["weights"], device)
+    alphabet = config["alphabet"]
+    baseline = "recipe" in config
+    vocab = {w for row in plans[0] for w in row["words"]}
+    lexicon = trie(vocab) if baseline else None
     width = np.load(path(cache, validation[0])).shape[-1]
+    if baseline:
+        (folder / "vocabulary.json").write_text(json.dumps(sorted(vocab), ensure_ascii=False))
+        for row in selected.values():
+            values = np.load(path(cache, row))
+            if (values.ndim != 2 or not len(values) or values.shape[1] != width
+                    or values.dtype != np.float32 or not np.isfinite(values).all()):
+                raise ValueError(f"invalid features for {row['id']}")
+            batch([torch.from_numpy(values)], [row], alphabet)
     torch.manual_seed(config["seed"])
-    head = classifier(width, BALANCED_ALPHABET)
+    head = classifier(width, alphabet).to(device)
     optimizer = torch.optim.AdamW(head.parameters(), lr=config["lr"])
     history = []
     size = config["batch_size"]
     for epoch, rows in enumerate(plans):
         total = 0
-        for subset, (inputs, lengths, labels, sizes) in batches(cache, rows, size):
-            logits = head(inputs).log_softmax(-1).transpose(0, 1)
-            loss = ctc_loss(logits, labels, lengths, sizes, reduction="sum")
+        for subset, (inputs, lengths, labels, sizes) in batches(cache, rows, size, alphabet):
+            logits = head(inputs.to(device)).log_softmax(-1).transpose(0, 1)
+            loss = ctc_loss(logits, labels.to(device), lengths, sizes, reduction="sum")
             if not torch.isfinite(loss):
                 raise ValueError(f"nonfinite CTC loss at epoch {epoch}")
             total += loss.item()
             optimizer.zero_grad()
             (loss / len(subset)).backward()
             optimizer.step()
-        checkpoint = folder / "head.pt"
-        torch.save(dict(head=head.state_dict(), base=str(base), weights=config["weights"],
-                        alphabet=BALANCED_ALPHABET, width=width), checkpoint)
-        restored = classifier(width, BALANCED_ALPHABET)
+        checkpoint = folder / (f"head-{epoch}.pt" if baseline else "head.pt")
+        torch.save(dict(head={k: v.cpu() for k, v in head.state_dict().items()}, base=str(base), weights=config["weights"],
+                        alphabet=alphabet, width=width), checkpoint)
+        restored = classifier(width, alphabet).to(device)
         restored.load_state_dict(torch.load(checkpoint, weights_only=True)["head"])
-        predictions = predict(restored.eval(), cache, validation, size)
+        predictions = predict(restored.eval(), cache, validation, size, alphabet, lexicon)
         report = dict(epoch=epoch, loss=total/len(rows), seconds=perf_counter()-start,
                       **evaluate(predictions))
+        if baseline:
+            beam = [dict(r, prediction=r["beam"]) for r in predictions]
+            (folder / f"beam-{epoch}.json").write_text(json.dumps(beam, ensure_ascii=False))
+            for prefix, results in (("", predictions), ("beam_", beam)):
+                repeated = [r for r in results if len(set(r["words"])) < len(r["words"])]
+                scores = evaluate(results)
+                scores.update(repeated=len(repeated),
+                              repeated_exact=sum(r["words"] == r["prediction"] for r in repeated),
+                              positives_exact=sum(bool(r["words"]) and r["words"] == r["prediction"]
+                                                  for r in results),
+                              oov=sum(w not in vocab for r in results for w in r["words"]))
+                report.update({prefix + k: v for k, v in scores.items()})
+        if device.type == "cuda":
+            report["cuda_peak_bytes"] = torch.cuda.max_memory_allocated()
         history.append(report)
         print(json.dumps(report), flush=True)
         (folder / f"validation-{epoch}.json").write_text(json.dumps(predictions, ensure_ascii=False))
-    training = predict(restored, cache, rows, size)
+    training = predict(restored, cache, rows, size, alphabet)
     report = {**report, **{"train_" + k: v for k, v in evaluate(training).items()}}
     for name, value in (("history", history), ("metrics", report), ("predictions", predictions),
                         ("training_predictions", training)):
