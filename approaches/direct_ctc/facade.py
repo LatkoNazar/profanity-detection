@@ -128,3 +128,9 @@ def benchmark(features, *, checkpoint, factory=None):
     from .internal.model import load_head
 
     return measure(load_head(checkpoint, factory), features)
+
+
+def cached_batches(cache, rows, *, batch_size, alphabet):
+    from .internal.series import batches
+
+    return batches(cache, rows, batch_size, alphabet)
