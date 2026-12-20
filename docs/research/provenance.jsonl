@@ -612,3 +612,16 @@
 {"path":"runs/direct018/dev/runtime.json","sha256":"cdfd4486d6c2638f6739df036f283b8cd0f3dacf3a10926a1d8b44bf55d60818"}
 {"path":"runs/direct018/dev/single_check.json","sha256":"cea91a16a05b48e171166b83073e18918c5ba96b565783a9a10f5761c7326c11"}
 {"path":"runs/direct018/mlflow.db","experiments":{"0":"Default","1":"ctc-gate"},"runs":[["15c49fb0c2ea4e9dbcab236bc36ea21f",1,"FINISHED"],["0dff5418707641d79e9f277043762900",1,"FINISHED"]],"logical_sha256":"4e624d30b05fdb998e4ef60832330ed09f040dc7dcce50cd6f74e06b2205a39c"}
+{"path":"runs/dataset_v3/background.jsonl","sha256":"88d4f53dd8278ed7a36e4e9077f073735b0a73f9a9cd74f2fffd233948337541"}
+{"path":"runs/dataset_v3/controls.jsonl","sha256":"2936d4c1dcc8527414a0035647b9c19edba20473269c491084e1187512e8a4c3"}
+{"path":"runs/dataset_v3/discovery.jsonl","sha256":"1251fb399137ca9b8e4f9719c455b7bb55d6c56a7166ac41132b0f670c0711e4"}
+{"path":"runs/dataset_v3/positives.jsonl","sha256":"dd51cc005ba5439cc66f8038e581fa8ee250e60175a7f420cf06686baba4b668"}
+{"path":"runs/dataset_v3/review.jsonl","sha256":"5ae125f5d5712527ecab1f30c8e6bfce65475597ad56504b3d1b78608e0743cd"}
+{"path":"runs/dataset_v3/summary.json","sha256":"0d29e5f7662ee91354cf38d2e5e600c3c45b5400a9dbdec3b620ecb3603bf14c"}
+{"path":"runs/dataset_v3/train.jsonl","sha256":"5811732be02b5ee7c1ff997ef07f0e7990501d7e91d8649fb7c9a1c75aa4feca"}
+{"path":"runs/label_audit_019/stock.jsonl","sha256":"5029967d4a6afe2033cef6225a3fa400ce4542819a362218d5b99f1de6dbbbd7"}
+{"path":"runs/label_audit_019/replay.sh","sha256":"5ae36760037967994f7de894dc26573b0865226088d1c5918ed288b8598d87fe"}
+{"path":"runs/label_audit_018/phrases.csv","sha256":"f1dfdf92373b1c35672270e719bbc967121012fbcf0359840a52a792e264d054"}
+{"path":"runs/tinyasr/en-ru-uk.tzf.gz","sha256":"5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53"}
+{"path":"runs/tinyasr/silero_vad.onnx.gz","sha256":"4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13"}
+{"path":"runs/tinyasr/tinyasr.wasm","sha256":"248e159af2ef58c7fbfa7f6258520de76e2c7c246389df0bbe48373ec403c9d3"}
