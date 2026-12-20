@@ -1,7 +1,7 @@
 ---
 id: "017-probes"
 title: "Порівняння шести стеків TinyASR і об’єднаного виходу"
-status: ready-for-agent
+status: done
 mode: afk
 blocked_by: [016-diagnostics]
 spec: ".agents/specs/2026-12-20-ctc-diagnostics.md"

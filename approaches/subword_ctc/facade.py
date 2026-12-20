@@ -29,3 +29,15 @@ def diagnose(root, *, state, size):
     from .internal.replay import replay
 
     return replay(Path(root).resolve(), Path(state).resolve(), SERIES[size])
+
+
+def probe_plan(root):
+    from .internal.probes import subset
+
+    return subset(Path(root), 512)
+
+
+def probe_stacks(root, *, state, smoke=False):
+    from .internal.probes import compare
+
+    return compare(Path(root).resolve(), Path(state).resolve(), smoke)

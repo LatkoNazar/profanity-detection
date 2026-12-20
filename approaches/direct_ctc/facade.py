@@ -134,3 +134,15 @@ def cached_batches(cache, rows, *, batch_size, alphabet):
     from .internal.series import batches
 
     return batches(cache, rows, batch_size, alphabet)
+
+
+def stack_features(root, rows, weights, cache):
+    from .internal.stacks import extract
+
+    return extract(root, rows, weights, cache)
+
+
+def feature_batch(values, rows, alphabet):
+    from .internal.model import batch
+
+    return batch(values, rows, alphabet)

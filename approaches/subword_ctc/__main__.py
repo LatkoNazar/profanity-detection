@@ -4,18 +4,23 @@ from pathlib import Path
 
 import numpy as np
 
-from .facade import SERIES, diagnose, predict, train
+from .facade import SERIES, diagnose, predict, probe_stacks, train
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--root", type=Path, default=Path.cwd())
 parser.add_argument("--state", type=Path)
 parser.add_argument("--probe", action="store_true")
+parser.add_argument("--stacks", action="store_true")
 parser.add_argument("--diagnose", action="store_true")
 parser.add_argument("--size", type=int, choices=SERIES)
 parser.add_argument("--checkpoint", type=Path)
 parser.add_argument("--features", type=Path)
 args = parser.parse_args()
-if args.diagnose:
+if args.stacks:
+    if args.size or args.diagnose or args.checkpoint or args.features:
+        parser.error("use --stacks alone or with --probe")
+    result = probe_stacks(args.root, state=args.state or args.root / "runs/direct017", smoke=args.probe)
+elif args.diagnose:
     if not args.size or args.probe or args.checkpoint or args.features:
         parser.error("use --diagnose with --size only")
     result = diagnose(args.root, state=args.state or args.root / "runs/direct016", size=args.size)
