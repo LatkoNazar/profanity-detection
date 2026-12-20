@@ -17,11 +17,11 @@ def path(folder, row):
 
 
 def extract(base, folder, cache, rows, weights, device, write_hashes):
-    missing = [row for row in rows if not path(cache, row).exists()]
-    if not missing:
+    pending = [row for row in rows if path(folder.parent, row).is_file()]
+    if not pending:
         return
     model = encoder(base, weights).to(device)
-    for row in missing:
+    for row in pending:
         audio = np.load(path(folder.parent, row))
         values = features(model, audio)
         temporary = path(folder.parent, row)
@@ -29,7 +29,9 @@ def extract(base, folder, cache, rows, weights, device, write_hashes):
         target = path(cache, row)
         temporary.replace(target)
         if write_hashes:
-            target.with_suffix(".sha256").write_text(digest(target))
+            stamp = temporary.with_suffix(".sha256")
+            stamp.write_text(digest(target))
+            stamp.replace(target.with_suffix(".sha256"))
 
 
 def batches(cache, rows, size, alphabet):

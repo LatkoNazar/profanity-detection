@@ -47,9 +47,9 @@ def verified_pcm(root, row):
 def prepare_variant(root, row, seed, folder, cache):
     key, values = transformed(verified_pcm(root, row), row, seed)
     target = cache / f"{key}.npy"
-    if target.exists():
-        stamp = target.with_suffix(".sha256")
-        if not stamp.is_file() or digest(target) != stamp.read_text().strip():
+    stamp = target.with_suffix(".sha256")
+    if target.exists() and stamp.is_file():
+        if digest(target) != stamp.read_text().strip():
             raise ValueError(f"invalid feature cache {key}")
     else:
         np.save(folder / key, values)

@@ -54,6 +54,7 @@ class Augmentation(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             state = Path(directory)
             config = {"series": "probe-e05"}
+            train(project_root(), state=state, config={"series": "probe"})
             result = train(project_root(), state=state, config=config)
             folder = Path(result["checkpoint"]).parent
             rows = json.loads((folder / "epoch-0.json").read_text())["rows"]
@@ -61,6 +62,12 @@ class Augmentation(unittest.TestCase):
             self.assertEqual(len(json.loads(Path(result["predictions"]).read_text())), 64)
             speed = next(r for r in rows if r["variant"] == "speed")
             path = next(state.glob(f"fbank-*/{speed['feature_key']}.npy"))
+            expected = path.read_bytes()
+            path.with_suffix(".sha256").unlink()
+            path.write_bytes(b"incomplete")
+            train(project_root(), state=state, config=config)
+            self.assertEqual(path.read_bytes(), expected)
+            self.assertTrue(path.with_suffix(".sha256").is_file())
             path.write_bytes(b"changed")
             with self.assertRaisesRegex(ValueError, "cache"):
                 train(project_root(), state=state, config=config)
