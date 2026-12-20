@@ -113,14 +113,14 @@ def predict_cached(head, cache, rows, *, batch_size, alphabet, vocabulary=None):
     from .internal.beam import trie
     from .internal.series import predict
 
-    lexicon = None if vocabulary is None else trie(vocabulary)
+    lexicon = None if vocabulary is None else trie(vocabulary, alphabet)
     return predict(head, cache, rows, batch_size, alphabet, lexicon)
 
 
-def run_head(base, folder, cache, factory):
+def run_head(base, folder, cache, factory, codec=None):
     from .internal.series import run
 
-    return run(base, folder, cache, factory)
+    return run(base, folder, cache, factory, codec)
 
 
 def benchmark(features, *, checkpoint, factory=None):

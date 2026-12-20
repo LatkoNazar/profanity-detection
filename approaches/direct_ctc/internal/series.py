@@ -52,7 +52,7 @@ def predict(head, cache, rows, size, alphabet, lexicon=None):
     return predictions
 
 
-def run(base, folder, cache, factory=classifier):
+def run(base, folder, cache, factory=classifier, codec=None):
     start = perf_counter()
     config = json.loads((folder / "config.json").read_text())
     validation = json.loads((folder / "validation.json").read_text())
@@ -74,12 +74,13 @@ def run(base, folder, cache, factory=classifier):
     comparison = "cache_sha256" in config
     if not comparison:
         extract(base, folder, cache, selected.values(), config["weights"], device, config.get("recipe") == "e05")
-    alphabet = config["alphabet"]
+    alphabet = codec or config["alphabet"]
+    encoding = dict(tokenizer_sha256=codec.sha256) if codec else dict(alphabet=alphabet)
     baseline = "recipe" in config
     vocab = {w for row in plans[0] for w in row["words"]}
     if comparison:
         vocab = set(json.loads((folder / "vocabulary.json").read_text()))
-    lexicon = trie(vocab) if baseline else None
+    lexicon = trie(vocab, alphabet) if baseline else None
     width = np.load(path(cache, validation[0])).shape[-1]
     if baseline:
         (folder / "vocabulary.json").write_text(json.dumps(sorted(vocab), ensure_ascii=False))
@@ -112,7 +113,7 @@ def run(base, folder, cache, factory=classifier):
             optimizer.step()
         checkpoint = folder / (f"head-{epoch}.pt" if baseline else "head.pt")
         torch.save(dict(head={k: v.cpu() for k, v in head.state_dict().items()}, base=str(base), weights=config["weights"],
-                        alphabet=alphabet, width=width), checkpoint)
+                        width=width, **encoding), checkpoint)
         restored = factory(width, alphabet).to(device)
         restored.load_state_dict(torch.load(checkpoint, weights_only=True)["head"])
         predictions = predict(restored.eval(), cache, validation, size, alphabet, lexicon)

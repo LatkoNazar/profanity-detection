@@ -66,7 +66,7 @@ def prepare(root, folder, source, series, probe):
     return cache, config
 
 
-def compare_head(root, state, config, data, seed, lr, *, runner):
+def compare_head(root, state, config, data, seed, lr, *, runner, setup=None):
     if config.keys() - {"device", "series", "probe"} or type(config.get("probe", False)) is not bool:
         raise ValueError("invalid E04 comparison options")
     if seed != 42 or lr != .001 or config.get("device", "cuda") != "cuda":
@@ -82,6 +82,9 @@ def compare_head(root, state, config, data, seed, lr, *, runner):
     try:
         folder.mkdir(parents=True)
         cache, options = prepare(root, folder, source, series, probe)
+        if setup:
+            options.update(setup(root, folder, source))
+            (folder / "config.json").write_text(json.dumps(options))
         for key, value in options.items():
             client.log_param(run, key, value)
         base = root.resolve() / "checkpoints"
