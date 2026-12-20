@@ -1,7 +1,7 @@
 ---
 id: "011-data-audit"
 title: "E07. Аудит навчальних кліпів і контролю"
-status: ready-for-agent
+status: done
 mode: afk
 blocked_by: [010-ctc-metrics]
 spec: ".agents/specs/2026-12-20-ctc-heads.md"
