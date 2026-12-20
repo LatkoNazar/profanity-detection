@@ -1,7 +1,7 @@
 ---
 id: "020-label-repair"
 title: "Виправити мітки й зібрати Dataset v3.1"
-status: ready-for-agent
+status: done
 mode: afk
 blocked_by: [019-dataset-v3]
 spec: ".agents/specs/2026-12-20-label-repair.md"

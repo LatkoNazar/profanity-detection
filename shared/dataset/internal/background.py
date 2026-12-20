@@ -154,7 +154,7 @@ def discovery(root, groups, reserved, hashes):
     return queue
 
 
-def sample(rows, positives, seed):
+def sample(rows, positives, seed, *, nearest=False):
     def rank(row):
         return hashlib.sha256(f"{seed}:{row['id']}".encode()).digest()
 
@@ -184,9 +184,14 @@ def sample(rows, positives, seed):
             raise ValueError("insufficient screened background")
         target = positive["audio"]["frames"]
         origin = "transcribe18" if positive["origin"] == "v2" else "E11"
-        group = min(pools, key=lambda g: (pools[g][0]["origin"] != origin,
-                                          abs(pools[g][0]["audio"]["frames"] - target) > 16000,
-                                          taken[g]))
+        if nearest:
+            group = min(pools, key=lambda g: (pools[g][0]["origin"] != origin,
+                                              min(abs(r["audio"]["frames"] - target) for r in pools[g]),
+                                              taken[g]))
+        else:
+            group = min(pools, key=lambda g: (pools[g][0]["origin"] != origin,
+                                              abs(pools[g][0]["audio"]["frames"] - target) > 16000,
+                                              taken[g]))
         select(group, positive)
     return len(missing)
 
