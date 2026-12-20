@@ -67,13 +67,19 @@ def dataset(root):
     return build(root)
 
 
-def plan_epoch(dataset, *, seed, epoch):
+def plan_epoch(dataset, *, seed, epoch, recipe="original"):
     from .internal.balanced import plan_epoch as plan
 
-    return plan(dataset, seed=seed, epoch=epoch)
+    return plan(dataset, seed=seed, epoch=epoch, recipe=recipe)
 
 
 def evaluate(predictions):
     from .internal.scoring import evaluate as score
 
     return score(predictions)
+
+
+def dataset_v2(root, *, manifest, validation):
+    from .internal.v2 import load
+
+    return load(root, manifest, validation)

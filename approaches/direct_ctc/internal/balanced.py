@@ -1,10 +1,10 @@
 import csv
-import hashlib
 import json
 import random
 import re
 from collections import defaultdict
 
+from .model import checksum
 from .data import normalized, protected, records, reviewed_rows
 
 
@@ -77,11 +77,9 @@ def dataset(root):
     return dict(train, validation=validation, duplicate_pcm_excluded=sorted(duplicates))
 
 
-def checksum(rows):
-    return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
-
-
-def plan_epoch(dataset, *, seed, epoch):
+def plan_epoch(dataset, *, seed, epoch, recipe="original"):
+    if recipe != "original":
+        raise ValueError("unknown recipe")
     positives, pool = dataset["positive"], dataset["negative"]
     count = len(positives)
     if not count or count > len(pool):
@@ -109,4 +107,6 @@ def plan_epoch(dataset, *, seed, epoch):
             indices.extend(order[:cursor])
     rows = positives + [pool[i] for i in indices]
     random.Random(f"{seed}:{epoch}").shuffle(rows)
+    if dataset.get("version") == "v2":
+        rows = [dict(r, variant=recipe) for r in rows]
     return dict(epoch=epoch, seed=seed, rows=rows, sha256=checksum(rows))

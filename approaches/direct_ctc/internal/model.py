@@ -11,6 +11,7 @@ from torch import nn
 
 ALPHABET = "_ абвгґдеёжзийіїєклмнопрстуфхцчшщъыьэюя'-"
 BALANCED_ALPHABET = ALPHABET + "cfku"
+V2_ALPHABET = BALANCED_ALPHABET + "gin"
 
 
 def digest(path):
@@ -49,7 +50,8 @@ def features(model, audio):
     if audio.dtype != np.float32 or audio.ndim != 1 or len(audio) < 3200 or not np.isfinite(audio).all():
         raise ValueError("expected at least 200 ms of finite mono float32 PCM at 16 kHz")
     frames = torch.from_numpy(Fbank().extract(audio, 16000))
-    values, lengths = model.forward_encoder(frames[None], torch.tensor([len(frames)]))
+    device = next(model.encoder.parameters()).device
+    values, lengths = model.forward_encoder(frames[None].to(device), torch.tensor([len(frames)], device=device))
     return values[0, :lengths.item()]
 
 
@@ -66,7 +68,7 @@ def decode(logits, alphabet=ALPHABET):
 @lru_cache(maxsize=1)
 def restore(checkpoint, mtime):
     state = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    if state["alphabet"] not in (ALPHABET, BALANCED_ALPHABET):
+    if state["alphabet"] not in (ALPHABET, BALANCED_ALPHABET, V2_ALPHABET):
         raise ValueError("unexpected CTC alphabet")
     model = encoder(Path(state["base"]), state["weights"])
     head = classifier(state["width"], state["alphabet"])
@@ -145,3 +147,7 @@ def run(base, folder):
 
 if __name__ == "__main__":
     run(*map(Path, sys.argv[1:]))
+
+
+def checksum(rows):
+    return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
