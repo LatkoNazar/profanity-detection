@@ -40,10 +40,18 @@ class Heads(unittest.TestCase):
             self.assertEqual([row[decoder] for row in predictions], [["а"], ["аб"]])
 
     def test_probe(self):
+        self.check_probe("direct_ctc", frame_scores, ["--e08"])
+
+    def test_cnn_probe(self):
+        from approaches.temporal_ctc.facade import frame_scores as cnn_scores
+
+        self.check_probe("temporal_ctc", cnn_scores, [], history=4)
+
+    def check_probe(self, approach, score, flags, history=None):
         root = project_root()
         with tempfile.TemporaryDirectory() as state:
-            subprocess.run([sys.executable, "-m", "approaches.direct_ctc", "--root", root,
-                            "--e08", "--probe", "--state", state], check=True,
+            subprocess.run([sys.executable, "-m", f"approaches.{approach}", "--root", root,
+                            *flags, "--probe", "--state", state], check=True,
                            stdout=subprocess.DEVNULL)
             folder, = Path(state).glob("*/results")
             checkpoint = folder / "head-0.pt"
@@ -56,9 +64,13 @@ class Heads(unittest.TestCase):
             self.assertEqual([r["words"] for r in rows], [r["words"] for r in control])
             for row in rows[:4]:
                 features = np.load(cache / (row["id"] + ".npy"))
-                scores = frame_scores(features, checkpoint=checkpoint)
+                scores = score(features, checkpoint=checkpoint)
+                if history is not None:
+                    clipped = score(features[1:], checkpoint=checkpoint)
+                    np.testing.assert_allclose(scores[history+1:], clipped[history:], atol=1e-5, rtol=1e-5)
+                    self.assertFalse(np.allclose(scores[history], clipped[history-1]))
                 for tail in (np.zeros_like(features[:17]), np.ones_like(features[:13])):
-                    extended = frame_scores(np.concatenate((features, tail)), checkpoint=checkpoint)
+                    extended = score(np.concatenate((features, tail)), checkpoint=checkpoint)
                     np.testing.assert_allclose(scores, extended[:len(features)], atol=1e-5, rtol=1e-5)
                 ids = torch.as_tensor(scores).argmax(-1).unique_consecutive().tolist()
                 words = "".join(config["alphabet"][i] for i in ids if i).split()

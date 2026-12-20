@@ -70,19 +70,19 @@ def decode(logits, alphabet=ALPHABET):
 
 
 @lru_cache(maxsize=1)
-def restore(checkpoint, mtime):
+def restore(checkpoint, mtime, factory):
     state = torch.load(checkpoint, map_location="cpu", weights_only=True)
     if state["alphabet"] not in (ALPHABET, BALANCED_ALPHABET, V2_ALPHABET):
         raise ValueError("unexpected CTC alphabet")
     model = encoder(Path(state["base"]), state["weights"])
-    head = classifier(state["width"], state["alphabet"])
+    head = (factory or classifier)(state["width"], state["alphabet"])
     head.load_state_dict(state["head"])
     return model, head.eval(), state["alphabet"]
 
 
 @torch.no_grad()
-def detect(audio, checkpoint):
-    model, head, alphabet = restore(checkpoint, checkpoint.stat().st_mtime_ns)
+def detect(audio, checkpoint, factory=None):
+    model, head, alphabet = restore(checkpoint, checkpoint.stat().st_mtime_ns, factory)
     return decode(head(features(model, audio)), alphabet)
 
 
@@ -158,8 +158,8 @@ def checksum(rows):
 
 
 @torch.no_grad()
-def scores(features, checkpoint):
+def scores(features, checkpoint, factory=None):
     state = torch.load(checkpoint, map_location="cpu", weights_only=True)
-    head = classifier(state["width"], state["alphabet"])
+    head = (factory or classifier)(state["width"], state["alphabet"])
     head.load_state_dict(state["head"])
     return head.eval()(torch.as_tensor(features)).numpy()
