@@ -20,13 +20,20 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def experiment(root, state, probe):
+def experiment(root, state, probe, training=None):
     from mlflow.entities import Metric
 
-    client, run = create_run(state, "ctc-gate", {"purpose": "probe-e14" if probe else "e14"})
+    purpose = "calibration" if training else "probe-e14" if probe else "e14"
+    client, run = create_run(state, "ctc-gate", {"purpose": purpose})
     folder = state / run / "results"
     try:
         folder.mkdir(parents=True)
+        if training:
+            source_run = client.get_run(training)
+            params = source_run.data.params
+            if (source_run.info.status != "FINISHED" or source_run.data.tags["purpose"] != "e14"
+                    or params["epochs"] != "5"):
+                raise ValueError("expected five epochs of E14")
         cache, config = prepare_comparison(root, folder, "e14", probe=probe)
         source, expected = SOURCES["e11"]
         original = root / "runs/direct015" / source / "results"
@@ -42,9 +49,32 @@ def experiment(root, state, probe):
                       artifacts=str(folder), source_run=source, e11_sha256=expected,
                       tokenizer_sha256=digest(folder / "tokenizer.model"), vocab_size=128,
                       tensorboard=str(folder / "tensorboard"), gate_init=.5, gate_channels=256)
+        module = "gated"
+        if training:
+            from approaches.direct_ctc.facade import calibration_dev
+
+            module = "calibration"
+            trained = state / training / "results/head-4.pt"
+            if digest(trained) != params["head-4_sha256"]:
+                raise ValueError("E14 checkpoint mismatch")
+            (folder / "e14.pt").write_bytes(trained.read_bytes())
+            (folder / "e11.pt").write_bytes((original / "head-4.pt").read_bytes())
+            for name in ("validation-4.json", "history.json"):
+                (folder / name).write_bytes((original / name).read_bytes())
+                config[name + "_sha256"] = digest(folder / name)
+            dev = state / "dev"
+            calibration_dev(root, state=dev)
+            manifest = dev / "manifest.json"
+            if digest(manifest) != "e2ef4b72f5d1aacb9739911ced502824b80898b871a2a27df46c2ca3304fa15e":
+                raise ValueError("dev manifest mismatch")
+            (folder / "dev_cache.json").write_bytes((dev / "cache.json").read_bytes())
+            (folder / "dev.json").write_bytes(manifest.read_bytes())
+            config.update(training=training, dev=str(dev), dev_sha256=digest(manifest),
+                          dev_cache_sha256=digest(folder / "dev_cache.json"),
+                          scales=[1., .75, .5], shifts=[0., -.25, .25, -.5, .5, -1., 1., -2., 2.])
         (folder / "config.json").write_text(json.dumps(config))
         subprocess.run([root / "checkpoints/gpuenv/bin/python", "-m",
-                        "approaches.subword_ctc.internal.gated", folder, cache], check=True)
+                        f"approaches.subword_ctc.internal.{module}", folder, cache], check=True)
         config.update(json.loads((folder / "runtime.json").read_text()))
         config.update({p.stem + "_sha256": digest(p) for p in folder.glob("*.pt")})
         (folder / "config.json").write_text(json.dumps(config))
@@ -56,7 +86,7 @@ def experiment(root, state, probe):
                                            for k, v, step in events[i:i+500]])
         client.log_artifacts(run, str(folder))
         client.set_terminated(run)
-        return dict(run_id=run, artifacts=str(folder))
+        return dict(run_id=run, artifacts=str(folder), selected=config.get("selected"))
     except BaseException:
         client.set_terminated(run, status="FAILED")
         raise

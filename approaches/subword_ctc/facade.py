@@ -50,3 +50,9 @@ def gate(root, *, state, probe=False):
     from .internal.gate_run import experiment
 
     return experiment(Path(root).resolve(), Path(state).resolve(), probe)
+
+
+def calibrate(root, *, state, training):
+    from .internal.gate_run import experiment
+
+    return experiment(Path(root).resolve(), Path(state).resolve(), False, training)

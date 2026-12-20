@@ -33,3 +33,5 @@ class Gate(unittest.TestCase):
             state = torch.load(checkpoint, weights_only=True)
             inputs = np.ones((32, state["width"]), dtype=np.float32)
             self.assertIsInstance(facade.predict(inputs, checkpoint=checkpoint), list)
+            with self.assertRaisesRegex(ValueError, "five epochs"):
+                facade.calibrate(project_root(), state=Path(tmp), training=folder.parent.name)
