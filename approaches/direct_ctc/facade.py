@@ -146,3 +146,9 @@ def feature_batch(values, rows, alphabet):
     from .internal.model import batch
 
     return batch(values, rows, alphabet)
+
+
+def calibration_dev(root, *, state, manifest_only=False):
+    from .internal.dev import prepare_dev
+
+    return prepare_dev(root, state.resolve(), manifest_only)

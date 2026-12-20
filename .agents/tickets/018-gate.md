@@ -1,7 +1,7 @@
 ---
 id: "018-gate"
 title: "E14 та калібрування залишкової CNN на dev"
-status: ready-for-agent
+status: done
 mode: afk
 blocked_by: [017-probes]
 spec: ".agents/specs/2026-12-20-ctc-diagnostics.md"

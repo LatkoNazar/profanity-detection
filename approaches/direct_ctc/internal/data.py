@@ -85,9 +85,14 @@ def select(root):
     return rows
 
 
-def read_pcm(root, row):
-    table = pq.ParquetFile(root / row["shard"]).read_row_group(
-        row["rg"], columns=["audio", "clip_id", "recording_id", "reference", "hypothesis"])
+def read_group(root, shard, rg):
+    return pq.ParquetFile(root / shard).read_row_group(
+        rg, columns=["audio", "clip_id", "recording_id", "reference", "hypothesis"])
+
+
+def read_pcm(root, row, table=None):
+    if table is None:
+        table = read_group(root, row["shard"], row["rg"])
     item = table.slice(row["row"], 1).to_pylist()[0]
     pcm, rate = sf.read(io.BytesIO(item["audio"]["bytes"]), dtype="int16")
     if (rate != 16000 or pcm.ndim != 1 or not pcm.size
