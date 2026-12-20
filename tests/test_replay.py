@@ -45,6 +45,8 @@ class Replay(unittest.TestCase):
             self.assertEqual(data["no_past"]["metrics"]["fn"], 10)
             self.assertEqual(data["no_bias"]["metrics"]["fp"], 7)
             self.assertEqual(data["mask_half"]["metrics"]["fn"], 9)
+            self.assertEqual(data["delete_half"]["metrics"]["fn"], 17)
+            self.assertEqual(data["delete_half"]["metrics"]["character_errors"], 170)
             miss = next(row for row in data["full"]["clips"] if row["id"].startswith("fb9c4e13ed82"))
             self.assertAlmostEqual(miss["margin"], -.31584, places=4)
             self.assertLess(abs(miss["ig_delta"]), .001)
