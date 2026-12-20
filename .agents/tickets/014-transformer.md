@@ -1,7 +1,7 @@
 ---
 id: "014-transformer"
 title: "E10. Transformer і підсумки порівняння"
-status: ready-for-agent
+status: done
 mode: afk
 blocked_by: [013-cnn]
 spec: ".agents/specs/2026-12-20-ctc-heads.md"

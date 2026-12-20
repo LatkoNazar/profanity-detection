@@ -19,3 +19,9 @@ def frame_scores(features, *, checkpoint):
     from .internal.model import TemporalHead
 
     return ctc.frame_scores(features, checkpoint=checkpoint, factory=TemporalHead)
+
+
+def benchmark(features, *, checkpoint):
+    from .internal.model import TemporalHead
+
+    return ctc.benchmark(features, checkpoint=checkpoint, factory=TemporalHead)
