@@ -17,11 +17,18 @@ def detect(audio, *, checkpoint):
     return predict(audio, Path(checkpoint))
 
 
-def train(root, *, state, steps=500, seed=42, lr=0.003, config=None, data=None):
+def train(root, *, state, steps=500, seed=42, lr=None, config=None, data=None):
+    mode = None
+    if config is not None:
+        mode = config.get("series") or ("e04" if data and data.get("version") == "v2" else None)
+    if lr is None:
+        lr = 0.001 if mode else 0.003
+    if mode == "e04" and lr != 0.001:
+        raise ValueError("E04 requires a learning rate of 0.001")
     if config is not None:
         from .internal.experiment import train_balanced
 
-        return train_balanced(root, state, config, data, seed, lr)
+        return train_balanced(root, state, config, data, seed, lr, mode)
     if not isinstance(steps, int) or steps < 1:
         raise ValueError("steps must be a positive integer")
     from shared.tracking.facade import create_run

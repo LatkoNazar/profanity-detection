@@ -1,6 +1,9 @@
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
-from approaches.direct_ctc.facade import dataset_v2, plan_epoch
+from approaches.direct_ctc.facade import dataset_v2, plan_epoch, train
 from tests.test_direct_ctc import project_root
 
 
@@ -25,17 +28,18 @@ class Baseline(unittest.TestCase):
             seen.update(r["id"] for r in plan["rows"] if not r["words"])
         self.assertEqual(len(seen), 16380)
 
+    def test_e04_rejects_conflicting_rate_before_loading_weights(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with self.assertRaisesRegex(ValueError, "learning rate"):
+                train(root, state=root / "state", config={"series": "e04"}, lr=0.003)
+
     def test_probe(self):
-        import json
-        import tempfile
-        from pathlib import Path
-
-        from approaches.direct_ctc.facade import train
-
         with tempfile.TemporaryDirectory() as directory:
             state = Path(directory)
-            result = train(project_root(), state=state, config={"series": "probe"}, lr=0.001)
+            result = train(project_root(), state=state, config={"series": "probe"})
             folder = Path(result["checkpoint"]).parent
+            self.assertEqual(json.loads((folder / "config.json").read_text())["lr"], 0.001)
             self.assertTrue((folder / "head-0.pt").is_file())
             vocab = set(json.loads((folder / "vocabulary.json").read_text()))
             plan = json.loads((folder / "epoch-0.json").read_text())

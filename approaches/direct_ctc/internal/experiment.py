@@ -11,12 +11,11 @@ from .v2 import VALIDATION, V2_ALPHABET, load, original
 from .model import BALANCED_ALPHABET, digest
 
 
-def train_balanced(root, state, config, data, seed, lr):
+def train_balanced(root, state, config, data, seed, lr, mode):
     start = perf_counter()
     base = root.resolve() / "checkpoints"
     state = state.resolve()
     weights = digest(base / "tinyasr/checkpoints/float32/en-ru-uk/model.safetensors")
-    mode = config.get("series") or ("e04" if data and data.get("version") == "v2" else None)
     device = "cpu"
     if mode:
         config = config.copy()

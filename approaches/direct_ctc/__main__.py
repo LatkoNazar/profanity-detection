@@ -18,7 +18,7 @@ if args.device == "cuda" and not args.v2:
 if args.v2:
     folder = "probe-cuda" if args.v2 == "probe" and args.device == "cuda" else args.v2
     result = train(args.root, state=args.root / "runs/direct008" / folder, seed=args.seed,
-                   config=dict(series=args.v2, device=args.device), lr=0.001)
+                   config=dict(series=args.v2, device=args.device))
 elif args.epochs is not None:
     result = train(args.root, state=args.root / "runs/direct007", seed=args.seed,
                    config=dict(epochs=args.epochs), lr=0.001)
