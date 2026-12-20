@@ -1,0 +1,51 @@
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+import torch
+
+from approaches.direct_ctc.facade import evaluate, frame_scores, train
+from tests.test_direct_ctc import project_root
+
+
+class Heads(unittest.TestCase):
+    def test_fixed_protocol(self):
+        for override in (dict(seed=0), dict(lr=.1), dict(config=dict(series="e08", device="cpu"))):
+            options = dict(config=dict(series="e08"), state=None, data=None)
+            with self.assertRaises(ValueError):
+                train(project_root(), **(options | override))
+
+    def test_repeated_words(self):
+        words = ["а", "а", "б"]
+        row = dict(words=words, prediction=words, quality="agreed")
+        self.assertEqual(evaluate([row])["hits"], 3)
+        self.assertEqual(evaluate([dict(row, prediction=["б", "а", "а"])])["hits"], 2)
+
+    def test_probe(self):
+        root = project_root()
+        with tempfile.TemporaryDirectory() as state:
+            subprocess.run([sys.executable, "-m", "approaches.direct_ctc", "--root", root,
+                            "--e08", "--probe", "--state", state], check=True,
+                           stdout=subprocess.DEVNULL)
+            folder, = Path(state).glob("*/results")
+            checkpoint = folder / "head-0.pt"
+            config = json.loads((folder / "config.json").read_text())
+            cache = root / "runs/direct008/e04" / config["cache"]
+            rows = json.loads((folder / "validation-0.json").read_text())
+            self.assertEqual(len(rows), 64)
+            self.assertGreater(json.loads((folder / "benchmark.json").read_text())["p95_ms"], 0)
+            control = json.loads((root / "runs/direct007/validation.json").read_text())
+            self.assertEqual([r["words"] for r in rows], [r["words"] for r in control])
+            for row in rows[:4]:
+                features = np.load(cache / (row["id"] + ".npy"))
+                scores = frame_scores(features, checkpoint=checkpoint)
+                for tail in (np.zeros_like(features[:17]), np.ones_like(features[:13])):
+                    extended = frame_scores(np.concatenate((features, tail)), checkpoint=checkpoint)
+                    np.testing.assert_allclose(scores, extended[:len(features)], atol=1e-5, rtol=1e-5)
+                ids = torch.as_tensor(scores).argmax(-1).unique_consecutive().tolist()
+                words = "".join(config["alphabet"][i] for i in ids if i).split()
+                self.assertEqual(words, row["prediction"])

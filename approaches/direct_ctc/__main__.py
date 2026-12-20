@@ -12,9 +12,19 @@ mode.add_argument("--epochs", type=int)
 mode.add_argument("--v2", choices=["probe", "e04", "probe-e05", "e05"])
 mode.add_argument("--e06", nargs=2, type=Path, metavar=("E04", "E05"))
 mode.add_argument("--e07", type=Path, metavar="E04")
+mode.add_argument("--e08", action="store_true")
+parser.add_argument("--probe", action="store_true")
+parser.add_argument("--state", type=Path)
 parser.add_argument("--seed", type=int, default=42)
-parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
+parser.add_argument("--device", choices=["cpu", "cuda"])
 args = parser.parse_args()
+if (args.probe or args.state) and not args.e08:
+    parser.error("--probe and --state require --e08")
+if args.e08:
+    result = train(args.root, state=args.state or args.root / "runs/direct012", seed=args.seed,
+                   config=dict(series="e08", probe=args.probe, device=args.device or "cuda"))
+    print(json.dumps(result, indent=2))
+    raise SystemExit
 if args.device == "cuda" and not args.v2:
     parser.error("--device cuda requires --v2")
 if args.e07:
@@ -31,7 +41,7 @@ if args.v2:
     folder = "probe-cuda" if args.v2 == "probe" and args.device == "cuda" else args.v2
     series = "direct009" if args.v2.endswith("e05") else "direct008"
     result = train(args.root, state=args.root / "runs" / series / folder, seed=args.seed,
-                   config=dict(series=args.v2, device=args.device))
+                   config=dict(series=args.v2, device=args.device or "cpu"))
 elif args.epochs is not None:
     result = train(args.root, state=args.root / "runs/direct007", seed=args.seed,
                    config=dict(epochs=args.epochs), lr=0.001)
