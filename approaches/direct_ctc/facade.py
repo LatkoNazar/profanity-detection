@@ -121,3 +121,10 @@ def run_head(base, folder, cache, factory):
     from .internal.series import run
 
     return run(base, folder, cache, factory)
+
+
+def benchmark(features, *, checkpoint, factory=None):
+    from shared.ctc.facade import benchmark as measure
+    from .internal.model import load_head
+
+    return measure(load_head(checkpoint, factory), features)

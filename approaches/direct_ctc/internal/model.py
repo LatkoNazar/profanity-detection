@@ -157,9 +157,13 @@ def checksum(rows):
     return hashlib.sha256(json.dumps(rows, sort_keys=True).encode()).hexdigest()
 
 
-@torch.no_grad()
-def scores(features, checkpoint, factory=None):
+def load_head(checkpoint, factory=None):
     state = torch.load(checkpoint, map_location="cpu", weights_only=True)
     head = (factory or classifier)(state["width"], state["alphabet"])
     head.load_state_dict(state["head"])
-    return head.eval()(torch.as_tensor(features)).numpy()
+    return head.eval()
+
+
+@torch.no_grad()
+def scores(features, checkpoint, factory=None):
+    return load_head(checkpoint, factory)(torch.as_tensor(features)).numpy()
