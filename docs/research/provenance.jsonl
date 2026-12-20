@@ -146,3 +146,5 @@
 {"path":"runs/direct007/validation.json","sha256":"c1d8b0f5711994656b3e1771dd787c90acca431bd45bd2b5b7c67f60b30630db"}
 {"path":"runs/direct010/b912930f65a94c9ea96e116e99807b0e/results/report.json","sha256":"fe71bd8dd67561ada78c786fadac56febeeec48ef1534872d580d5c7a529c323"}
 {"path":"runs/direct010/mlflow.db","experiments":{"0":"Default","1":"direct-ctc"},"runs":[["b912930f65a94c9ea96e116e99807b0e",1,"FINISHED"]],"logical_sha256":"ccb6ab2dd4b607ae307d187bd66c1729a2a9afab9c29017348efd881a2d5acad"}
+{"path":"runs/direct011/7244b222ffc24cba9201ea9c1f573967/results/report.json","sha256":"2af6d383bc6d37ec8f55f73772216c3c8c7d7cb0066c6df592af8e94408d2ace"}
+{"path":"runs/direct011/mlflow.db","experiments":{"0":"Default","1":"direct-ctc"},"runs":[["7244b222ffc24cba9201ea9c1f573967",1,"FINISHED"]],"logical_sha256":"1956c4754a6a342d4eb07b5aecf5e345465ae7c0d9ec4982e82d75cdd3c5abee"}

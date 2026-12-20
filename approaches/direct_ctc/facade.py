@@ -90,3 +90,9 @@ def dataset_v2(root, *, manifest, validation):
     from .internal.v2 import load
 
     return load(root, manifest, validation)
+
+
+def audit(root, *, plans, validation, manifest):
+    from .internal.audit import inspect_data
+
+    return inspect_data(root, plans, validation, manifest)
