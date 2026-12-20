@@ -23,3 +23,9 @@ def predict(features, *, checkpoint):
     head.load_state_dict(state["head"])
     with torch.inference_mode():
         return codec.decode(head.eval()(torch.from_numpy(features)).argmax(-1).tolist())
+
+
+def diagnose(root, *, state, size):
+    from .internal.replay import replay
+
+    return replay(Path(root).resolve(), Path(state).resolve(), SERIES[size])
