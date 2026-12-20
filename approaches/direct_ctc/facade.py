@@ -11,10 +11,10 @@ def prepare(root, output):
     return build(root, output)
 
 
-def detect(audio, *, checkpoint):
+def detect(audio, *, checkpoint, factory=None):
     from .internal.model import detect as predict
 
-    return predict(audio, Path(checkpoint))
+    return predict(audio, Path(checkpoint), factory)
 
 
 def train(root, *, state, steps=500, seed=42, lr=None, config=None, data=None):
@@ -103,10 +103,10 @@ def audit(root, *, plans, validation, manifest):
     return inspect_data(root, plans, validation, manifest)
 
 
-def frame_scores(features, *, checkpoint):
+def frame_scores(features, *, checkpoint, factory=None):
     from .internal.model import scores
 
-    return scores(features, Path(checkpoint))
+    return scores(features, Path(checkpoint), factory)
 
 
 def predict_cached(head, cache, rows, *, batch_size, alphabet, vocabulary=None):
@@ -115,3 +115,9 @@ def predict_cached(head, cache, rows, *, batch_size, alphabet, vocabulary=None):
 
     lexicon = None if vocabulary is None else trie(vocabulary)
     return predict(head, cache, rows, batch_size, alphabet, lexicon)
+
+
+def run_head(base, folder, cache, factory):
+    from .internal.series import run
+
+    return run(base, folder, cache, factory)
