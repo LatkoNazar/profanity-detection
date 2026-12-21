@@ -54,4 +54,8 @@ fi
 if [[ "$MODE" != --contracts-only ]]; then
   ./.agents/scripts/lint-comments.sh "$@"
 fi
-python3 -B .agents/scripts/check_python.py verify "$@"
+VERIFY_PYTHON=python3
+if [[ -x .venv/bin/python3 ]]; then
+  VERIFY_PYTHON=.venv/bin/python3
+fi
+"$VERIFY_PYTHON" -B .agents/scripts/check_python.py verify "$@"
