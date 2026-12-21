@@ -109,6 +109,17 @@ def frame_scores(features, *, checkpoint, factory=None):
     return scores(features, Path(checkpoint), factory)
 
 
+def beam_decoder(alphabet, vocabulary):
+    from .internal.beam import decode_beam, trie
+
+    root = trie(vocabulary, alphabet)
+
+    def decode(logits, *, width=16):
+        return decode_beam(logits, alphabet, root, width)
+
+    return decode
+
+
 def predict_cached(head, cache, rows, *, batch_size, alphabet, vocabulary=None):
     from .internal.beam import trie
     from .internal.series import predict

@@ -21,6 +21,15 @@ def add(x, y):
 
 def decode_beam(logits, alphabet, root, width=16):
     frames = logits.double().log_softmax(-1).tolist()
+    best = search(frames, alphabet, root, width)
+    if best is None and width == 16:
+        best = search(frames, alphabet, root, 32)
+    if best is None:
+        return []
+    return "".join(best).split() if isinstance(alphabet, str) else alphabet.words(best)
+
+
+def search(frames, alphabet, root, width):
     tokens = not isinstance(alphabet, str)
     terminal = None if tokens else " "
     beam = {(): [0., -inf, root]}
@@ -44,5 +53,4 @@ def decode_beam(logits, alphabet, root, width=16):
         if t == len(frames) - 1:
             candidates = {p: v for p, v in candidates.items() if not p or terminal in v[2]}
         beam = dict(sorted(candidates.items(), key=lambda kv: add(*kv[1][:2]), reverse=True)[:width])
-    best = next(iter(beam), ())
-    return alphabet.words(best) if tokens else "".join(best).split()
+    return next(iter(beam), None)
