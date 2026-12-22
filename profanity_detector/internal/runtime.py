@@ -1,10 +1,28 @@
 import json
 import math
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from .beam import decode_frames, trie
+
+
+FRAME_SAMPLES = 640
+
+
+@dataclass(frozen=True)
+class StreamFrames:
+    hop: int
+    history: int
+    warmup: int
+    right: int
+    end_blanks: int
+    padding: int = 0
+
+
+STANDARD = StreamFrames(hop=8, history=96, warmup=16, right=6, end_blanks=6)
+LOW_LATENCY = StreamFrames(hop=3, history=36, warmup=12, right=6, end_blanks=2, padding=8)
 
 
 def samples(audio):
@@ -26,9 +44,10 @@ def fbank(x, window, filters):
 
 
 class Detector:
-    def __init__(self, path, *, threshold=None):
+    def __init__(self, path, *, threshold=None, low_latency=False):
         import onnxruntime as ort
 
+        self._frames = LOW_LATENCY if low_latency else STANDARD
         root = Path(path)
         config = json.loads((root / "config.json").read_text(encoding="utf-8"))
         if config["sample_rate"] != 16000:
@@ -43,9 +62,13 @@ class Detector:
             self.window = fb["window"]
             self.filters = fb["filters"]
         options = ort.SessionOptions()
-        options.intra_op_num_threads = 1
+        options.intra_op_num_threads = 2 if low_latency else 1
         self.session = ort.InferenceSession(str(root / "model.onnx"), options,
                                             providers=["CPUExecutionProvider"])
+
+    @property
+    def block_samples(self):
+        return self._frames.hop * FRAME_SAMPLES
 
     def _infer(self, x):
         if len(x) < 6400:
@@ -79,7 +102,7 @@ class Detector:
                 pending.append(frame)
                 passed |= confident
                 blanks = blanks + 1 if blank else 0
-                if blanks >= 6 or len(pending) >= 150:
+                if blanks >= self._frames.end_blanks or len(pending) >= 150:
                     if passed:
                         yield from self._words(pending)
                     pending.clear()
@@ -90,18 +113,21 @@ class Detector:
 
     def _mature_frames(self, chunks):
         consumed = 0
-        for x, offset, final in windows(chunks):
-            logits, presence = self._infer(x)
-            stop = len(logits) if final else max(0, len(logits) - 6)
+        for x, offset, final in windows(chunks, self._frames):
+            pad = self._frames.padding * FRAME_SAMPLES
+            logits, presence = self._infer(np.pad(x, (0, pad)) if pad else x)
+            stop = len(logits) if final else max(0, len(logits) - self._frames.right)
+            if pad:
+                stop = min(stop, math.ceil(len(x) / FRAME_SAMPLES))
             start = consumed - offset
             if start < stop:
                 yield logits[start:stop], bool(presence.max() >= self.cutoff)
                 consumed = offset + stop
 
 
-def windows(chunks):
-    hop = 5120
-    audio = np.empty(12 * hop, dtype=np.float32)
+def windows(chunks, frames):
+    hop = frames.hop * FRAME_SAMPLES
+    audio = np.empty(frames.history * FRAME_SAMPLES, dtype=np.float32)
     offset = filled = 0
     for chunk in chunks:
         remaining = samples(chunk)
@@ -109,12 +135,12 @@ def windows(chunks):
             if filled == len(audio):
                 audio[:-hop] = audio[hop:]
                 filled -= hop
-                offset += hop // 640
+                offset += frames.hop
             count = min(hop - filled % hop, len(remaining))
             audio[filled:filled + count] = remaining[:count]
             filled += count
             remaining = remaining[count:]
-            if filled >= 2 * hop and filled % hop == 0:
+            if filled >= frames.warmup * FRAME_SAMPLES and filled % hop == 0:
                 yield audio[:filled], offset, False
     if filled:
         yield audio[:filled], offset, True
