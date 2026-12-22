@@ -1,8 +1,10 @@
+**English | [Українська](paper.uk.md)**
+
 # Direct profanity extraction from Ukrainian and Russian speech
 
 **Nazar Latko** · Technical report · V1
 
-[Model and inference code](https://huggingface.co/LatkoNazar/profanity-detector-uk-ru) · [Public dataset](https://huggingface.co/datasets/LatkoNazar/profanity-speech-uk-ru) · [Experiment log](research/README.md) · [Run the demo](../README.md)
+[Model and inference code](https://huggingface.co/LatkoNazar/profanity-detector-uk-ru) · [Public dataset](https://huggingface.co/datasets/LatkoNazar/profanity-speech-uk-ru) · [Experiment log in Ukrainian](research/README.md) · [Run the demo](../README.md)
 
 ## Abstract
 
