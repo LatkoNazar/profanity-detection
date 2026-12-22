@@ -2,13 +2,13 @@
 
 Модель працює локально на CPU, слухає українську, російську й суржик та повертає лише почуті лайливі слова. Кожне спрацювання — окрема подія. Її можна показати під відео або додати до лічильника.
 
+**Увага, ненормативна лексика.** Демо зі звуком триває 20,4 с. [Завантажити 720p](https://github.com/LatkoNazar/profanity-detection/releases/download/v1/promo.mp4) · [Завантажити 1080p](https://github.com/LatkoNazar/profanity-detection/releases/download/v1/promo-1080p.mp4) · [Джерела аудіо](#джерела-аудіо)
+
+https://github.com/user-attachments/assets/f7a7a7b8-48a1-4471-ac1d-198ea4b935be
+
 [Дослідження (EN)](docs/paper.md) · [Модель на Hugging Face](https://huggingface.co/LatkoNazar/profanity-detector-uk-ru) · [Аудіо й розмітка](https://huggingface.co/datasets/LatkoNazar/profanity-speech-uk-ru) · [Запуск на CPU](#запуск-на-cpu)
 
 На 4 671 кліпі INT8 досягла **97,37% F1** за наявністю лайки та **55,58% F1** за точним збігом слів. В окремому тесті потоку медіанна затримка становила **429 мс** для 13 виявлених подій. [Методика й обмеження](#точність-і-обмеження)
-
-**Увага, ненормативна лексика.** Демо зі звуком триває 20,4 с. [Завантажити 720p](https://github.com/LatkoNazar/profanity-detection/releases/download/v1/promo.mp4) · [Завантажити 1080p](https://github.com/LatkoNazar/profanity-detection/releases/download/v1/promo-1080p.mp4) · [Джерела аудіо](#джерела-аудіо)
-
-[![Потокова детекція на CPU з відображенням затримки кожного слова. Завантажити відео зі звуком](docs/promo.jpg)](https://github.com/LatkoNazar/profanity-detection/releases/download/v1/promo.mp4)
 
 Ми подали п’ять ігрових уривків одним потоком на CPU в режимі `--low-latency`. Кожне з шести слів з’являється в першому кадрі після відповіді моделі. Затримки в демо (426–572 мс) приблизні, бо кінець вимови визначали на слух. Звукові ефекти додали після розпізнавання.
 
