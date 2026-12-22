@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -56,6 +58,51 @@ class CpuInference(unittest.TestCase):
             for size in (513, 5120, len(x)):
                 self.assertEqual(list(detector.stream(x[i:i + size] for i in range(0, len(x), size))),
                                  ["я", "я", "я"])
+
+    def test_low_latency_emits_within_half_a_second_of_pulse_end(self):
+        with tempfile.TemporaryDirectory() as path:
+            constant(path)
+            pulse_model(path)
+            detector = Detector(path, low_latency=True)
+            x = np.zeros(16000 * 5, dtype="f")
+            for sample in [9200, 61300, 78400]:
+                x[sample:sample + 1600:2] = 1
+            chunks = iter(x.reshape(-1, 320))
+            words = detector.stream(chunks)
+            self.assertEqual(next(words), "я")
+            self.assertGreaterEqual(len(list(chunks)), 192)
+            for size in (513, 5120, len(x)):
+                self.assertEqual(list(detector.stream(x[i:i + size] for i in range(0, len(x), size))),
+                                 ["я", "я", "я"])
+
+    def test_low_latency_never_emits_padded_frames_on_short_input(self):
+        with tempfile.TemporaryDirectory() as path:
+            constant(path)
+            detector = Detector(path, low_latency=True)
+            self.assertEqual(list(detector.stream([])), [])
+            self.assertEqual(list(detector.stream([np.zeros(640)])), ["я"])
+            self.assertEqual(list(detector.stream([np.zeros(1920)])), ["я", "я"])
+            self.assertEqual(detector.clip(np.zeros(640)), ["я", "я"])
+
+    @unittest.skipIf(sys.platform == "win32", "select requires a POSIX pipe")
+    def test_low_latency_cli_emits_without_waiting_for_eof(self):
+        import select
+
+        with tempfile.TemporaryDirectory() as path:
+            constant(path)
+            pulse_model(path)
+            audio = np.zeros(18560, dtype="<i2")
+            audio[9200:10800:2] = 32767
+            command = [sys.executable, "-B", "-m", "profanity_detector", "--model", path,
+                       "--low-latency", "--stdin"]
+            with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
+                process.stdin.write(audio.tobytes())
+                process.stdin.flush()
+                self.assertTrue(select.select([process.stdout], [], [], 5)[0])
+                self.assertEqual(json.loads(process.stdout.readline()), {"word": "я"})
+                process.stdin.close()
+                self.assertEqual(process.stdout.read(), b"")
+                self.assertEqual(process.wait(timeout=5), 0)
 
     def test_stream_rejects_invalid_audio(self):
         with tempfile.TemporaryDirectory() as path:
