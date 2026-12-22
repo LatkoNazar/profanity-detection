@@ -18,9 +18,25 @@ We next trained decoders to output only the target words. On the historical 007 
 
 ## 2. Speech data and supervision
 
-The research corpus combines YODAS-derived clips with conversational video excerpts. The target category covers explicit profanity and coarse derivatives. The [annotation protocol](research/annotation.md) separated these from milder language, insults, censored tokens and uncertain forms. Luna proposed labels from text and Astra reviewed those proposals. The second pass could see the first. Agreement therefore measures consistency between related judgments. Neither pass establishes what was audible at a clip boundary.
+### Annotation and audio review
 
-Early phrase labels sometimes included neutral neighbors, as in “хуй знает”. Only the first word belongs in this target. During the [v3.1 text audit](research/dataset-v3-1.md), reviewers corrected 804 labels beyond case changes and preserved repeated forms. An unresolved weakness is that a missing annotation can turn real profanity into a training negative.
+**Transcription.** We used the transcripts supplied with YODAS-derived recordings. For separately collected conversational videos we used Whisper large-v3 and large-v3-turbo. In the [18-video batch](research/annotation.md), Turbo supplied 472 chunks and large-v3 supplied 204. An eight-second grid assigned each subtitle or recognized word to a window by its midpoint. A boundary could thus leave the word in the text but only part of its sound in the clip.
+
+**Text review.** GPT Luna (`gpt-6-luna`) proposed spans in subtitles and ASR transcripts. GPT Astra 6.3 (`gpt-6.3-astra`) could see those proposals and revise the category or reject the match. We kept explicit profanity and coarse derivatives as targets. We tracked insults, mild language, masking and uncertainty separately. We preserved order and repetitions without counting the same occurrence twice across parallel transcripts. The two passes shared evidence, so agreement cannot establish annotation accuracy.
+
+**Listening review.** For v4.1, we supplied Astra with batches of audio clips separated by 250 ms of silence and a cue sheet with clip IDs, offsets and provisional labels. The agent listened to each clip, confirmed the sequence or supplied a complete replacement, and flagged indistinct speech. This step let us check missing repetitions and whether a whole word was audible inside the clip. The target for training remained an ordered list of words for each clip. The deployed detector needs neither Whisper nor the annotation agents.
+
+| Audit | Evidence and decision | Example |
+|---|---|---|
+| [v3.1](research/dataset-v3-1.md) | Text review changed 804 original labels beyond case alone. | In 007 clip 17073, “хуй знает” contributed only `["хуй"]`. |
+| v4.1 | Of 5,743 candidate positives reviewed against audio, 4,737 were retained, 806 were uncertain and 200 had no core target. | Of the retained clips, 1,401 had a different word sequence after listening review. |
+| v5 additions (E073) | Agents listened to 1,755 candidates and 128 additional flagged clips. Of 1,475 accepted clips, 400 had a different sequence from the text proposal. We held out 370 uncertain clips and 38 with potential acoustic overlap. | In extra clip 907, two masked words became audible targets. The sequence changed from `["нахуй"]` to `["блять", "нахуй", "блять"]`. In clip 44, five instances of “блядь” became six. |
+
+These internal revision counts measure changes to selected examples. We lack an independent estimate of label accuracy. Some background examples passed automated filters without listening review. Missing annotations can turn real profanity into a training negative.
+
+**Boundary audit (E081).** After examining detection errors, we revisited 49 positive clips rejected by the presence head. We kept 44 and flagged five for a separate sensitivity analysis. For example, clip 03 began with only “...альник” from the target “їбальник”. The main comparison below still includes all 4,671 validation clips, including these five.
+
+### Evaluation splits
 
 For the internal v5 experiment E076, we kept recording groups and detected acoustic components together. Training and validation shared no clip IDs, PCM hashes, recording groups or detected components. A speaker can still appear in different recordings.
 
