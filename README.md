@@ -2,6 +2,8 @@
 
 # Real-time profanity detection in Ukrainian and Russian speech · V1
 
+[Watch the speech demo and explore the CPU guide](https://latkonazar.github.io/profanity-detection/)
+
 This ONNX model runs locally on a CPU and detects swear words in Ukrainian, Russian and mixed Ukrainian–Russian speech (Surzhyk). It returns each detected word in order, including repeats, without transcribing the whole conversation. Use these events to display words under a video or update a counter.
 
 **Explicit language.** The 20.4-second demo includes sound. [Download 720p](https://github.com/LatkoNazar/profanity-detection/releases/download/v1/demo-en.mp4) · [Download 1080p](https://github.com/LatkoNazar/profanity-detection/releases/download/v1/promo-en-1080p.mp4) · [Audio credits](#audio-credits)
