@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Real-time profanity detection in Ukrainian and Russian speech | Nazar Latko</title>
+<meta name="description" content="Watch an ONNX model detect spoken profanity in Ukrainian, Russian and Surzhyk. Run it locally on CPU with Python and compare presence F1, word F1 and latency.">
+<link rel="canonical" href="https://latkonazar.github.io/profanity-detection/">
+<meta property="og:url" content="https://latkonazar.github.io/profanity-detection/">
+<meta property="og:title" content="Real-time profanity detection in Ukrainian and Russian speech">
+<meta property="og:description" content="A 20-second audio demo, CPU setup instructions and evaluation results for the INT8 model.">
+<meta property="og:image" content="https://latkonazar.github.io/profanity-detection/poster.jpg">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@graph":[
+{"@type":"SoftwareSourceCode","name":"Speech profanity detector V1","url":"https://latkonazar.github.io/profanity-detection/","codeRepository":"https://github.com/LatkoNazar/profanity-detection","programmingLanguage":"Python","runtimePlatform":"ONNX Runtime","author":{"@type":"Person","name":"Nazar Latko","url":"https://github.com/LatkoNazar"},"description":"Streaming profanity detection in Ukrainian, Russian and mixed Ukrainian–Russian speech on CPU.","subjectOf":{"@id":"https://latkonazar.github.io/profanity-detection/#demo"}},
+{"@type":"VideoObject","@id":"https://latkonazar.github.io/profanity-detection/#demo","name":"Real-time speech profanity detector on CPU","description":"Six detections from five gaming excerpts played as one continuous stream. Includes explicit language and approximate delays measured from word end.","thumbnailUrl":"https://latkonazar.github.io/profanity-detection/poster.jpg","contentUrl":"https://latkonazar.github.io/profanity-detection/demo-en.mp4","duration":"PT20.4S","uploadDate":"2026-12-22T12:24:51Z"}
+]}
+</script>
+<style>
+:root{color-scheme:dark;--mint:#6af3cf;--line:#293436;--muted:#b1c1c5}
+*{box-sizing:border-box}body{margin:auto;max-width:1240px;padding:0 5%;background:#090d10;color:#f1f7f8;font:17px/1.6 system-ui,sans-serif}header,footer,nav,.links{display:flex;align-items:center;justify-content:space-between;gap:1.4rem;flex-wrap:wrap}header,footer{padding:24px 0;font-size:15px}header{border-bottom:1px solid var(--line)}header a:first-child{font-weight:650;color:white}svg{vertical-align:middle;margin-right:9px}a{color:var(--mint);text-decoration-thickness:1px;text-underline-offset:5px}a:hover{color:white}header a,.links a{text-decoration:none}article{display:grid;grid-template-columns:0.91fr 1.09fr;align-items:center;gap:5%;padding:6% 0}h1,h2{line-height:1.1;letter-spacing:-.04em;margin:.8rem 0}h1{font-size:clamp(2.1rem,4.2vw,3.5rem)}h2{font-size:clamp(1.6rem,3vw,2.25rem)}p,figcaption,footer{color:var(--muted)}small,code,pre{font-family:ui-monospace,monospace}small{color:var(--mint);letter-spacing:.08em;font-size:13px}figure{margin:0}video{width:100%;height:auto;display:block;aspect-ratio:16/9;border-radius:12px;outline:1px solid var(--line);background:black}figcaption{margin-top:12px;font-size:.88rem}strong{color:#ffd49a}.links{justify-content:start;margin-top:26px;gap:20px;font-size:15px;font-weight:650}.links a:first-child{background:var(--mint);color:#081513;padding:10px 18px;border-radius:6px}.links a:hover{text-decoration:underline}section{border-top:1px solid var(--line);padding:36px 0}section p{max-width:76ch}dl{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}dt{color:var(--muted);font-size:15px}dd{margin:0;font-size:clamp(1.7rem,4vw,3.2rem);font-weight:600;letter-spacing:-.04em;color:var(--mint);font-variant-numeric:tabular-nums}pre{padding:20px;background:#10191c;border:1px solid var(--line);border-radius:9px;overflow:auto;font-size:14px;line-height:1.85}code{color:#c9fff3}footer{border-top:1px solid var(--line)}
+@media(max-width:880px){article{display:block;padding:40px 0}figure{margin-top:32px}header,nav{gap:16px}dl{gap:10px}dt{font-size:13px}dd{font-size:clamp(1.2rem,5.5vw,2rem)}}
+@media(max-width:500px){header,footer{font-size:14px}dl{display:block}dl div{display:flex;align-items:center;justify-content:space-between;padding:6px 0}dt{font-size:15px}}
+</style>
+</head>
+<body>
+<header><a href="https://latkonazar.github.io/"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="#6af3cf" stroke-linecap="round" stroke-width="2.5" aria-hidden="true"><path d="M2 12v3m5-8v11m6-15v20m6-15v10m5-7v4"/></svg>Nazar Latko</a><nav><a href="#results">Results</a><a href="#setup">Run locally</a><a href="#uk" lang="uk">Українською</a></nav></header>
+<main>
+<article>
+<div><small>SPEECH DETECTION / V1</small>
+<h1>Real-time profanity detection in Ukrainian and Russian speech</h1>
+<p>Detect swear words in Ukrainian, Russian and Surzhyk on a local CPU. The ONNX model reports words in order, including repeats, without transcribing the whole conversation.</p>
+<div class="links"><a href="https://github.com/LatkoNazar/profanity-detection">View on GitHub ↗</a><a href="https://huggingface.co/LatkoNazar/profanity-detector-uk-ru">Model weights ↗</a></div></div>
+<figure id="demo"><video controls playsinline preload="none" width="1280" height="720" poster="poster.jpg" src="demo-en.mp4" aria-label="Speech detector demo with explicit language" aria-describedby="warning"><a href="demo-en.mp4">Download the video</a></video>
+<figcaption id="warning"><strong>Explicit language and sound</strong> · 20.4 seconds<br>Five gaming excerpts play as one stream. Each of the six detected words appears when the model emits it. Delays are approximate.</figcaption></figure>
+</article>
+<section id="results"><small>01 / INT8</small><h2>How accurate is the detector?</h2>
+<dl><div><dt>Profanity presence F1</dt><dd>97.37%</dd></div><div><dt>Exact word F1</dt><dd>55.58%</dd></div><div><dt>Median streaming delay</dt><dd>429 ms</dd></div></dl>
+<p>On 4,671 clips, the model was better at flagging profanity than identifying the exact word form. Its decoder knows 995 forms.</p>
+<p>In a separate 66-second replay, low-latency mode detected 13 of 14 events. Nine words matched exactly. The median delay measures time from the end of a word to output for those 13 detections. This sample is too small to predict live microphone latency or hourly false alarms.</p>
+<nav class="links"><a href="https://github.com/LatkoNazar/profanity-detection/blob/main/docs/paper.md">Research paper ↗</a><a href="https://huggingface.co/datasets/LatkoNazar/profanity-speech-uk-ru">Audio dataset ↗</a></nav>
+</section>
+<section id="setup"><small>02 / PYTHON 3.12</small><h2>Run the detector on CPU</h2>
+<p>Install Git, Python 3.12 and FFmpeg. In a Linux shell, download the code and the INT8 weights (about 63 MB). Replace <code>video.mp4</code> with your file path.</p>
+<pre tabindex="0"><code>git clone https://github.com/LatkoNazar/profanity-detection.git
+cd profanity-detection
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install 'numpy&gt;=1.26,&lt;3' 'onnxruntime&gt;=1.18' huggingface_hub
+hf download LatkoNazar/profanity-detector-uk-ru --include 'int8/*' --local-dir runs/v1
+python -m profanity_detector --model runs/v1/int8 --file video.mp4 --low-latency</code></pre>
+<p>The streaming command prints one JSON line per detected word. For live input, install <code>alsa-utils</code> and replace <code>--file video.mp4</code> with <code>--mic</code>. See the <a href="https://github.com/LatkoNazar/profanity-detection#run-on-cpu">Python and PCM examples</a>.</p></section>
+<section id="uk" lang="uk"><small>03 / УКРАЇНСЬКОЮ</small><h2>Як виявити лайку в аудіо та відео?</h2>
+<p>Детектор ненормативної лексики розпізнає лайку українською, російською та суржиком у реальному часі. Модель ONNX працює локально на процесорі й повертає слова в порядку звучання, зокрема повтори. Повна розшифровка розмови не потрібна.</p>
+<p>На 4 671 записі показник F1 для виявлення лайки становив 97,37%, а для точного розпізнавання слів — 55,58%. У демо є звук і ненормативна лексика.</p>
+<a href="https://github.com/LatkoNazar/profanity-detection/blob/main/README.uk.md">Інструкція із запуску та обмеження моделі ↗</a></section>
+</main>
+<footer>Nazar Latko · Speech profanity detector V1<a href="https://github.com/LatkoNazar/profanity-detection#audio-credits">Audio credits ↗</a></footer>
+</body></html>
